@@ -266,7 +266,7 @@ CREATE TABLE visita (
   tarea_id        INT REFERENCES tarea(id),
   aviso_id        INT REFERENCES aviso(id),
   tipo_trabajo_id INT NOT NULL REFERENCES tipo_trabajo(id),
-  trabajador_id   INT NOT NULL REFERENCES trabajador(id),
+  trabajador_id   INT REFERENCES trabajador(id),   -- trabajador, proveedor o ambos
   proveedor_id    INT REFERENCES proveedor(id),    -- empresa que vino (Cosmoplas, camión)
   detalle         TEXT NOT NULL,
   costo           NUMERIC(12,0),
@@ -275,6 +275,7 @@ CREATE TABLE visita (
   creado_en       TIMESTAMP NOT NULL DEFAULT NOW(),
   origen_visita_id INT REFERENCES visita(id),      -- cierre del día: visita que tenía la cita
   origen_fecha    DATE,                            -- cierre del día: fecha de la cita que se cierra
+  CONSTRAINT visita_responsable CHECK (trabajador_id IS NOT NULL OR proveedor_id IS NOT NULL),
   CONSTRAINT visita_origen_completo CHECK ((origen_visita_id IS NULL) = (origen_fecha IS NULL)),
   -- una visita es sobre un activo, una tarea o un aviso (al menos uno)
   CHECK (activo_id IS NOT NULL OR tarea_id IS NOT NULL OR aviso_id IS NOT NULL)

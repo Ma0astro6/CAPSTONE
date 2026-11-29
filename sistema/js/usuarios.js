@@ -36,12 +36,18 @@
     return leer(db().from("rol").select("codigo, nombre").order("nombre"));
   }
 
+  /* La base comprueba con este código la sesión y que la cuenta sea de un administrador. */
+  function admin(funcion, datos) {
+    const ses = typeof getSesion === "function" ? getSesion() : null;
+    return db().rpc(funcion, Object.assign({ p_token: (ses && ses.token) || "" }, datos));
+  }
+
   async function usuarios() {
-    return leer(
-      db().from("usuario")
-        .select("id, nombre, login, correo, rol, activo")
-        .order("nombre")
-    );
+    const { data, error } = await admin("listar_usuarios");
+    if (error) throw new Error(error.message);
+    const res = typeof data === "string" ? JSON.parse(data) : data;
+    if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo cargar la lista de usuarios.");
+    return res.usuarios || [];
   }
 
   function nombreRol(lista, codigo) {
@@ -144,7 +150,7 @@
       }
       if (!window.confirm("¿Eliminar a " + u.nombre + "?")) return;
       msg.textContent = "Eliminando…";
-      const { data, error } = await db().rpc("eliminar_usuario", { p_id: u.id });
+      const { data, error } = await admin("eliminar_usuario", { p_id: u.id });
       if (error) {
         msg.textContent = error.message;
         if (window.cuadro) cuadro("No se eliminó", error.message);
@@ -178,7 +184,7 @@
       }
       msg.textContent = "Guardando usuario…";
       const llamada = editando
-        ? db().rpc("modificar_usuario", {
+        ? admin("modificar_usuario", {
           p_id: editando,
           p_nombre: nombre,
           p_login: login,
@@ -186,7 +192,7 @@
           p_clave: clave,
           p_rol: rol
         })
-        : db().rpc("crear_usuario", {
+        : admin("crear_usuario", {
           p_nombre: nombre,
           p_login: login,
           p_correo: correo,
@@ -236,7 +242,7 @@
         return;
       }
       rolMsg.textContent = "Creando tipo…";
-      const { data, error } = await db().rpc("crear_rol", { p_nombre: nombre });
+      const { data, error } = await admin("crear_rol", { p_nombre: nombre });
       if (error) {
         rolMsg.textContent = error.message;
         if (window.cuadro) cuadro("No se guardó", error.message);
@@ -396,7 +402,7 @@
           puestos[sel.getAttribute("data-puesto")] = botonLibre(rol, valor) ? valor : "";
         });
       }
-      const { data, error } = await db().rpc("guardar_inicio", { p_rol: rol, p_puestos: puestos });
+      const { data, error } = await admin("guardar_inicio", { p_rol: rol, p_puestos: puestos });
       if (error) throw new Error(error.message);
       const res = typeof data === "string" ? JSON.parse(data) : data;
       if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar.");
@@ -459,7 +465,7 @@
       if (quedan.length === propios.length) return;
       const puestos = { 1: "", 2: "", 3: "", 4: "" };
       quedan.forEach((f) => { puestos[f.puesto] = f.codigo; });
-      const { data, error } = await db().rpc("guardar_inicio", { p_rol: rol, p_puestos: puestos });
+      const { data, error } = await admin("guardar_inicio", { p_rol: rol, p_puestos: puestos });
       if (error) throw new Error(error.message);
       const res = typeof data === "string" ? JSON.parse(data) : data;
       if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar.");
@@ -470,7 +476,7 @@
       if (!rol) return true;
       const opciones = {};
       MENU.forEach((op) => { opciones[op.codigo] = ve(rol, op.codigo); });
-      const { data, error } = await db().rpc("guardar_vista", { p_rol: rol, p_opciones: opciones });
+      const { data, error } = await admin("guardar_vista", { p_rol: rol, p_opciones: opciones });
       if (error) throw new Error(error.message);
       const res = typeof data === "string" ? JSON.parse(data) : data;
       if (!res || !res.ok) throw new Error((res && res.error) || "No se pudo guardar.");

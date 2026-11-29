@@ -179,8 +179,10 @@
       ["Revisión", "Limpieza", "Reparación", "Recambio", "Succión / tratamiento", "Preventiva", "Otro"].map((t) =>
         "<option>" + esc(t) + "</option>").join("") +
       "</select></div>" +
-      '<div><label for="quien">Quién lo hizo *</label><input id="quien" type="text" placeholder="Nombre (ej. Palito-Jorge)" /></div>' +
-      '<div><label for="empresa">Empresa / proveedor</label><input id="empresa" type="text" placeholder="Cosmoplas, interno, camión…" /></div>' +
+      '<div><label for="quien">Quién lo hizo</label><input id="quien" type="text" placeholder="Nombre (ej. Palito-Jorge)" /></div>' +
+      '<div><label for="empresa">Empresa / proveedor</label><input id="empresa" type="text" list="empresa-lista" placeholder="Cosmoplas, camión…" />' +
+      '<datalist id="empresa-lista"></datalist></div>' +
+      '<div class="full"><p class="muted-mini">Escribe quién lo hizo, la empresa o ambos.</p></div>' +
       '<div class="full"><label for="detalle">Trabajo realizado *</label><textarea id="detalle" rows="3" placeholder="Qué se hizo, piezas, observaciones"></textarea></div>' +
       '<div><label for="costo">Costo (CLP)</label><input id="costo" data-monto type="text" inputmode="numeric" placeholder="Opcional, ej. 18.000" /></div>' +
       '<div><label for="proxima">Próxima visita</label><input id="proxima" type="date" /></div>' +
@@ -209,6 +211,7 @@
     function pintarFicha() {
       const it = items[$("item").value];
       if (!it) {
+        $("empresa-lista").innerHTML = "";
         $("ficha").textContent = cfg.elige;
         return;
       }
@@ -218,7 +221,8 @@
         (lugarDe(it) ? " · " + esc(lugarDe(it)) : "") +
         (row.proveedor ? " · Proveedor: " + esc(row.proveedor) : "") +
         (fecha ? " · Última: " + esc(fecha) : "");
-      if (!$("empresa").value.trim() && row.proveedor) $("empresa").value = row.proveedor;
+      /* Solo se sugiere: si se completara sola, un olvido dejaría a la empresa como responsable. */
+      $("empresa-lista").innerHTML = row.proveedor ? '<option value="' + esc(row.proveedor) + '"></option>' : "";
     }
 
     if ($("tipo")) $("tipo").addEventListener("change", pintarItems);
@@ -232,9 +236,17 @@
       if (!it) { msg.textContent = cfg.falta; if (window.cuadro) cuadro("Falta un dato", cfg.falta); return; }
       const fecha = aCl($("fecha").value);
       const quien = $("quien").value.trim();
+      const empresa = $("empresa").value.trim();
       const detalle = $("detalle").value.trim();
-      if (!fecha || !quien || !detalle) {
-        msg.textContent = "Faltan la fecha, quién lo hizo o el trabajo realizado.";
+      if (!fecha || (!quien && !empresa) || !detalle) {
+        msg.textContent = "Faltan la fecha, quién lo hizo o la empresa, o el trabajo realizado.";
+        if (window.cuadro) cuadro("Falta un dato", msg.textContent);
+        return;
+      }
+      const insumoId = Number($("insumo") && $("insumo").value);
+      const cant = Number($("ins-cant") && $("ins-cant").value);
+      if (insumoId && !(cant > 0)) {
+        msg.textContent = "Falta la cantidad del insumo que se usó.";
         if (window.cuadro) cuadro("Falta un dato", msg.textContent);
         return;
       }
@@ -242,7 +254,7 @@
         fecha,
         tipo: $("trabajo").value,
         quien,
-        empresa: $("empresa").value.trim(),
+        empresa,
         detalle,
         costo: $("costo").value.trim(),
         proxima: aCl($("proxima").value),
@@ -254,22 +266,12 @@
       btn.textContent = "Guardando…";
       try {
         if (!window.guardarVisita || !row._bd) throw new Error("Este ítem no está conectado a la base.");
-        const visitaId = await window.guardarVisita(row, visita);
-        visita.id = visitaId;
-        const insumoId = Number($("insumo") && $("insumo").value);
-        const cant = Number($("ins-cant") && $("ins-cant").value);
-        visita._stock = " No se descontó stock. Si se gastó algo, corrígelo en Bodega.";
-        if (insumoId && cant > 0 && window.moverStock) {
-          try {
-            await window.moverStock(insumoId, "salida", cant, {
-              visitaId,
-              nota: "Uso en " + nombreDe(it)
-            });
-            visita._stock = " Se descontó " + cant + " de la bodega.";
-          } catch (stockErr) {
-            visita._stock = " La visita quedó, pero el stock no se movió: " + (stockErr.message || "revisa la bodega") + ".";
-          }
-        }
+        visita.id = await window.guardarVisita(row, visita, insumoId
+          ? { insumoId, cantidad: cant, nota: "Uso en " + nombreDe(it) }
+          : null);
+        visita._stock = insumoId
+          ? " Se descontó " + cant + " de la bodega."
+          : " No se descontó stock. Si se gastó algo, corrígelo en Bodega.";
       } catch (err) {
         msg.textContent = err.message || "No se pudo guardar.";
         if (window.cuadro) cuadro("No se guardó", msg.textContent);
@@ -352,7 +354,7 @@
 
     function texto(item) {
       const row = item.row;
-      const visitas = (row.visitas || []).map((v) => [v.quien, v.detalle, v.tipo, v.fecha].join(" ")).join(" ");
+      const visitas = (row.visitas || []).map((v) => [v.quien, v.empresa, v.detalle, v.tipo, v.fecha].join(" ")).join(" ");
       return [nombreDe(item), item.tipo, lugarDe(item), row.proveedor, row.quien, row.detalle, row.estado, fechaDe(row), visitas].join(" ").toLowerCase();
     }
 
@@ -390,7 +392,7 @@
         (visitas.length
           ? '<table class="data hist"><thead><tr><th>Fecha</th><th>Tipo</th><th>Quién</th><th>Trabajo</th></tr></thead><tbody>' +
             visitas.map((v) => "<tr><td>" + esc(v.fecha) + "</td><td>" + esc(v.tipo || "—") + "</td><td>" +
-              esc(v.quien || "—") + "</td><td>" + (v.estado === "por_hacer" ? "Programada: " : "") + esc(v.detalle || "—") + "</td></tr>").join("") +
+              esc(v.quien || v.empresa || "—") + "</td><td>" + (v.estado === "por_hacer" ? "Programada: " : "") + esc(v.detalle || "—") + "</td></tr>").join("") +
             "</tbody></table>"
           : '<p class="muted-mini">Aún no hay visitas registradas.</p>') +
         '<a class="btn btn-green" href="' + cfg.crear + '" style="margin-top:14px">Crear mantención</a>';

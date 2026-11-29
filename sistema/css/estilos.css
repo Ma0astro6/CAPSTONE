@@ -832,16 +832,6 @@ a.tile.tile-bodega p { margin: 0; max-width: none; font-size: 14px; }
     linear-gradient(transparent 60%, rgba(0,0,0,0.12));
   pointer-events: none;
 }
-.tile > .code::after {
-  content: "";
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 12px;
-  height: 12px;
-  border-top: 2px solid rgba(94, 200, 192, 0.75);
-  border-right: 2px solid rgba(94, 200, 192, 0.75);
-}
 .tile:hover, .mini:hover {
   transform: translateY(-5px);
   box-shadow: 0 20px 36px rgba(20, 48, 40, 0.22), 0 0 0 1px rgba(196, 163, 90, 0.55), 0 0 22px var(--hud-glow);
@@ -860,15 +850,30 @@ a.tile.tile-bodega p { margin: 0; max-width: none; font-size: 14px; }
 }
 .tile h3 { font-size: 22px; margin: 0; line-height: 1.05; position: relative; z-index: 1; }
 .tile p { margin: 0; max-width: 92%; opacity: 0.92; font-size: 13px; line-height: 1.35; position: relative; z-index: 1; }
-.tile .code {
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 54px;
-  opacity: 0.16;
+.tile:has(.tile-icono) p { padding-right: 52px; }
+.tile-icono {
   position: absolute;
-  right: 10px;
-  bottom: -6px;
-  line-height: 0.8;
-  font-weight: 700;
+  right: 14px;
+  bottom: 14px;
+  z-index: 1;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #c4a35a;
+  background: #fffaf0;
+  color: var(--header);
+  box-shadow: 0 4px 10px rgba(20, 48, 40, 0.22);
+}
+.tile-icono svg {
+  width: 58%;
+  height: 58%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .t-man { background: linear-gradient(160deg, #3a86a3, #1c536b); }
 .t-mej { background: linear-gradient(160deg, #4a9260, #27633a); }
@@ -904,20 +909,10 @@ a.tile.tile-bodega p { margin: 0; max-width: none; font-size: 14px; }
   opacity: 0.92;
   transition: font-size 0.52s cubic-bezier(.22, .82, .2, 1);
 }
-.tile-abre .code {
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 54px;
-  font-weight: 700;
-  line-height: 0.8;
-  opacity: 0.16;
-  position: absolute;
-  right: 10px;
-  bottom: -6px;
-  transition: font-size 0.52s cubic-bezier(.22, .82, .2, 1), opacity 0.52s ease;
-}
+.tile-abre .tile-icono { transition: all 0.52s cubic-bezier(.22, .82, .2, 1); }
 .tile-abre.crece h3 { font-size: clamp(36px, 5vw, 64px); }
 .tile-abre.crece p { font-size: 18px; }
-.tile-abre.crece .code { font-size: 22vw; opacity: 0.1; right: 4vw; bottom: 2vh; }
+.tile-abre.crece .tile-icono { width: 96px; height: 96px; right: 4vw; bottom: 4vh; }
 html.entra-cuadro::before {
   content: "";
   position: fixed;

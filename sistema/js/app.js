@@ -29,6 +29,19 @@ function clearSesion() {
   sessionStorage.removeItem("GUIA");
 }
 
+/* Cierra la sesión también en la base. Si la base no responde, sale igual. */
+function salir(enlace) {
+  const ses = getSesion();
+  clearSesion();
+  if (!ses || !ses.token || !window.db) return true;
+  const ir = () => { window.location.href = enlace.href; };
+  Promise.race([
+    window.db.rpc("cerrar_sesion", { p_token: ses.token }),
+    new Promise((listo) => setTimeout(listo, 1500))
+  ]).then(ir, ir);
+  return false;
+}
+
 function rolLabel(rol, nombre) {
   if (nombre) return nombre;
   const map = {
@@ -66,7 +79,7 @@ function headerHTML(sesion, crumbs) {
         </button>
         <div class="menu-panel" hidden>
           ${admin}
-          <a class="salir" href="${salir}" onclick="clearSesion()">Salir</a>
+          <a class="salir" href="${salir}" onclick="return salir(this)">Salir</a>
         </div>
       </div>
     </header>`;
@@ -115,24 +128,39 @@ function permisosDeSesion() {
   }
 }
 
+/* Mismo estilo que los íconos del Centro de Ayuda, que se carga recién cuando se usa. */
+const ICONOS_INICIO = {
+  llave: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
+  idea: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+  obra: '<rect x="4" y="4" width="13" height="6" rx="1.5"/><path d="M17 7h3v5h-8v3"/><rect x="10.5" y="15" width="3" height="6" rx="1"/>',
+  caja: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  barras: '<path d="M4 6h9M8 12h10M6 18h7"/>',
+  alerta: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.1"/>',
+  calendario: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  compra: '<path d="M4 5h2l2 10h10l2-7H7"/><circle cx="10" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>',
+  escudo: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  mas: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  buscar: '<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>'
+};
+
 const BOTONES_INICIO = [
-  { codigo: "mg", titulo: "Mantención general", texto: "Las planillas de Andrés: buscar, filtrar y registrar visita", href: "mantencion.html", clase: "t-man", marca: "MG" },
-  { codigo: "me", titulo: "Mejoras", texto: "Por hacer, plan anual y proyectos valorizados", href: "mejoras.html", clase: "t-mej", marca: "ME" },
-  { codigo: "re", titulo: "Remodelaciones", texto: "Zonas del predio, compras, proveedores y Gantt", href: "remodelaciones.html", clase: "t-rem", marca: "RE" },
-  { codigo: "bodega", titulo: "Bodega", texto: "Inventario de insumos", href: "bodega-insumos.html", clase: "t-bod", marca: "" },
-  { codigo: "gantt", titulo: "Carta Gantt", texto: "Lo que pasa en el año", href: "gantt.html", clase: "t-mej", marca: "ME" },
-  { codigo: "reactivas", titulo: "Reactivas", texto: "Avisos urgentes de recepción o huésped", href: "reactivas.html", clase: "t-rea", marca: "MG" },
-  { codigo: "calendario", titulo: "Calendario", texto: "Lo que se acerca en equipos y predio", href: "calendario.html", clase: "t-man", marca: "MG" },
-  { codigo: "proveedores", titulo: "Proveedores", texto: "Quién suministra", href: "proveedores.html", clase: "t-rem", marca: "RE" },
-  { codigo: "prevencion", titulo: "Prevención", texto: "Protocolos y capacitaciones", href: "prevencion.html", clase: "t-mej", marca: "MG" },
-  { codigo: "plan_prev", titulo: "Plan del año", texto: "Carta de prevención, de enero a diciembre", href: "prevencion-plan.html", clase: "t-mej", marca: "MG" },
-  { codigo: "crear_eq", titulo: "Generar mantención", texto: "Anotar una mantención de un equipo", href: "equipos-crear.html", clase: "t-man", marca: "MG", accion: true },
-  { codigo: "buscar_eq", titulo: "Buscar equipo", texto: "Encontrar una máquina y ver su historial", href: "equipos-buscar.html", clase: "t-man", marca: "MG", accion: true },
-  { codigo: "crear_predio", titulo: "Generar trabajo de predio", texto: "Anotar un trabajo del predio", href: "predio-crear.html", clase: "t-man", marca: "MG", accion: true },
-  { codigo: "buscar_predio", titulo: "Buscar en el predio", texto: "Encontrar una fosa, una bodega o una faena", href: "predio-buscar.html", clase: "t-man", marca: "MG", accion: true },
-  { codigo: "crear_hab", titulo: "Generar mantención de pieza", texto: "Anotar una mantención de habitación", href: "habitaciones-crear.html", clase: "t-man", marca: "MG", accion: true },
-  { codigo: "crear_prev", titulo: "Registrar avance de prevención", texto: "Anotar un avance de un protocolo o una capacitación", href: "prevencion-crear.html", clase: "t-mej", marca: "MG", accion: true },
-  { codigo: "buscar_prev", titulo: "Buscar tarea de prevención", texto: "Encontrar un protocolo o una capacitación", href: "prevencion-buscar.html", clase: "t-mej", marca: "MG", accion: true }
+  { codigo: "mg", titulo: "Mantención general", texto: "Las planillas de Andrés: buscar, filtrar y registrar visita", href: "mantencion.html", clase: "t-man", icono: "llave" },
+  { codigo: "me", titulo: "Mejoras", texto: "Por hacer, plan anual y proyectos valorizados", href: "mejoras.html", clase: "t-mej", icono: "idea" },
+  { codigo: "re", titulo: "Remodelaciones", texto: "Zonas del predio, compras, proveedores y Gantt", href: "remodelaciones.html", clase: "t-rem", icono: "obra" },
+  { codigo: "bodega", titulo: "Bodega", texto: "Inventario de insumos", href: "bodega-insumos.html", clase: "t-bod", icono: "caja" },
+  { codigo: "gantt", titulo: "Carta Gantt", texto: "Lo que pasa en el año", href: "gantt.html", clase: "t-mej", icono: "barras" },
+  { codigo: "reactivas", titulo: "Reactivas", texto: "Avisos urgentes de recepción o huésped", href: "reactivas.html", clase: "t-rea", icono: "alerta" },
+  { codigo: "calendario", titulo: "Calendario", texto: "Lo que se acerca en equipos y predio", href: "calendario.html", clase: "t-man", icono: "calendario" },
+  { codigo: "proveedores", titulo: "Proveedores", texto: "Quién suministra", href: "proveedores.html", clase: "t-rem", icono: "compra" },
+  { codigo: "prevencion", titulo: "Prevención", texto: "Protocolos y capacitaciones", href: "prevencion.html", clase: "t-mej", icono: "escudo" },
+  { codigo: "plan_prev", titulo: "Plan del año", texto: "Carta de prevención, de enero a diciembre", href: "prevencion-plan.html", clase: "t-mej", icono: "barras" },
+  { codigo: "crear_eq", titulo: "Generar mantención", texto: "Anotar una mantención de un equipo", href: "equipos-crear.html", clase: "t-man", icono: "mas", accion: true },
+  { codigo: "buscar_eq", titulo: "Buscar equipo", texto: "Encontrar una máquina y ver su historial", href: "equipos-buscar.html", clase: "t-man", icono: "buscar", accion: true },
+  { codigo: "crear_predio", titulo: "Generar trabajo de predio", texto: "Anotar un trabajo del predio", href: "predio-crear.html", clase: "t-man", icono: "mas", accion: true },
+  { codigo: "buscar_predio", titulo: "Buscar en el predio", texto: "Encontrar una fosa, una bodega o una faena", href: "predio-buscar.html", clase: "t-man", icono: "buscar", accion: true },
+  { codigo: "crear_hab", titulo: "Generar mantención de pieza", texto: "Anotar una mantención de habitación", href: "habitaciones-crear.html", clase: "t-man", icono: "mas", accion: true },
+  { codigo: "crear_prev", titulo: "Registrar avance de prevención", texto: "Anotar un avance de un protocolo o una capacitación", href: "prevencion-crear.html", clase: "t-mej", icono: "mas", accion: true },
+  { codigo: "buscar_prev", titulo: "Buscar tarea de prevención", texto: "Encontrar un protocolo o una capacitación", href: "prevencion-buscar.html", clase: "t-mej", icono: "buscar", accion: true }
 ];
 
 function escHtml(val) {
@@ -212,8 +240,8 @@ function htmlBotonInicio(codigo, ancho) {
   if (ancho) {
     return `<a class="tile tile-bodega" href="${boton.href}"><h3>${titulo}</h3><p>${texto}</p></a>`;
   }
-  const marca = boton.marca ? `<span class="code">${escHtml(boton.marca)}</span>` : "";
-  return `<a class="tile ${boton.clase}" href="${boton.href}"><h3>${titulo}</h3><p>${texto}</p>${marca}</a>`;
+  const icono = `<span class="tile-icono"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONOS_INICIO[boton.icono]}</svg></span>`;
+  return `<a class="tile ${boton.clase}" href="${boton.href}"><h3>${titulo}</h3><p>${texto}</p>${icono}</a>`;
 }
 
 async function pintarBotonesInicio() {
@@ -557,7 +585,7 @@ async function cargarVisitasCarta() {
   const desde = anio + "-01-01";
   const hasta = anio + "-12-31";
   const q = await window.db.from("visita").select(
-    "id, fecha, proxima_fecha, detalle, estado, activo_id, tarea_id, trabajador_id, trabajador(nombre), activo(nombre, ubicacion_det, zona(nombre), categoria_activo(grupo)), tarea(nombre, tipo, zona(nombre))"
+    "id, fecha, proxima_fecha, detalle, estado, activo_id, tarea_id, trabajador_id, trabajador(nombre), proveedor(nombre), activo(nombre, ubicacion_det, zona(nombre), categoria_activo(grupo)), tarea(nombre, tipo, zona(nombre))"
   ).gte("fecha", desde).lte("fecha", hasta).order("fecha");
   if (q.error) throw new Error(q.error.message);
   /* Aparte y sin fecha máxima: una cita de este año puede haberse retomado el año que viene. */
@@ -588,11 +616,12 @@ async function cargarVisitasCarta() {
     const base = {
       visitaId: v.id,
       trabajadorId: v.trabajador_id,
+      empresa: (v.proveedor && v.proveedor.nombre) || "",
       ficha: v.activo_id ? "a" + v.activo_id : "t" + v.tarea_id,
       pilar: "MG",
       nom: (act && act.nombre) || (tar && tar.nombre) || "Mantención",
       href: "calendario.html",
-      quien: (v.trabajador && v.trabajador.nombre) || "",
+      quien: (v.trabajador && v.trabajador.nombre) || (v.proveedor && v.proveedor.nombre) || "",
       lugar: (act && ((act.zona && act.zona.nombre) || act.ubicacion_det)) || (tar && tar.zona && tar.zona.nombre) || "",
       detalle: v.detalle || "",
       grupo
@@ -674,7 +703,9 @@ async function cerrarVisita(id, citaFecha, estado, extra) {
     if (q.error) throw new Error(q.error.message);
     if (!q.data) throw new Error("No se encontró la visita original.");
     const orig = q.data;
-    const trabajadorId = hecha ? Number(datos.trabajadorId) : orig.trabajador_id;
+    /* "empresa" deja como responsable solo a la empresa de la visita original. */
+    const soloEmpresa = hecha && datos.trabajadorId === "empresa";
+    const trabajadorId = soloEmpresa ? null : (hecha ? Number(datos.trabajadorId) : orig.trabajador_id);
     const ins = await window.db.from("visita").insert({
       fecha,
       estado: hecha ? "terminada" : "por_hacer",
@@ -684,7 +715,7 @@ async function cerrarVisita(id, citaFecha, estado, extra) {
       aviso_id: orig.aviso_id,
       tipo_trabajo_id: orig.tipo_trabajo_id,
       trabajador_id: trabajadorId,
-      proveedor_id: trabajadorId === orig.trabajador_id ? orig.proveedor_id : null,
+      proveedor_id: soloEmpresa || trabajadorId === orig.trabajador_id ? orig.proveedor_id : null,
       detalle: hecha ? texto.slice(0, 4000) : (texto.slice(0, 300) || orig.detalle),
       usuario_id: ses.id,
       origen_visita_id: Number(id),
@@ -1107,7 +1138,7 @@ function cartaAnioHTML(items, anio) {
     </section>`;
 }
 
-async function llenarResponsables(select, actualId) {
+async function llenarResponsables(select, actualId, empresa) {
   select.innerHTML = '<option value="">Cargando…</option>';
   const pedido = String(Number(select.dataset.pedido || 0) + 1);
   select.dataset.pedido = pedido;
@@ -1124,8 +1155,10 @@ async function llenarResponsables(select, actualId) {
     return;
   }
   const lista = (q.data || []).filter((t) => t.nombre !== "Sin nombre" && (t.activo !== false || t.id === actualId));
-  select.innerHTML = '<option value="">Elige un responsable</option>' + lista.map((t) =>
-    `<option value="${t.id}"${t.id === actualId ? " selected" : ""}>${escTarea(t.nombre)}</option>`).join("");
+  select.innerHTML = '<option value="">Elige un responsable</option>' +
+    (empresa ? `<option value="empresa"${actualId ? "" : " selected"}>${escTarea(empresa)} (empresa)</option>` : "") +
+    lista.map((t) =>
+      `<option value="${t.id}"${t.id === actualId ? " selected" : ""}>${escTarea(t.nombre)}</option>`).join("");
 }
 
 function abrirCierre(modal, modo, id, cita) {
@@ -1144,7 +1177,7 @@ function abrirCierre(modal, modo, id, cita) {
   document.getElementById("cierre-detalle").value = "";
   if (hecha) {
     const it = (window.PENDIENTES_VISITA || []).find((v) => String(v.visitaId) === String(id) && v.ini === cita);
-    llenarResponsables(document.getElementById("cierre-quien"), it ? it.trabajadorId : null);
+    llenarResponsables(document.getElementById("cierre-quien"), it ? it.trabajadorId : null, it ? it.empresa : "");
   }
   modal.hidden = false;
 }
@@ -1398,7 +1431,7 @@ function bindMenu() {
 }
 
 /* Centro de Ayuda: el estilo entra con la barra; el contenido se carga recién cuando se usa. */
-const AYUDA_VER = "2";
+const AYUDA_VER = "3";
 const AYUDA_BASE = (function () {
   const src = document.currentScript && document.currentScript.src;
   return src ? new URL("../", src).href : "../";
@@ -1630,7 +1663,8 @@ async function login() {
       correo: res.correo,
       login: res.login,
       rol: res.rol,
-      rol_nombre: res.rol_nombre || ""
+      rol_nombre: res.rol_nombre || "",
+      token: res.token || ""
     }));
     sessionStorage.setItem("rol", res.rol === "admin" ? "admin" : "user");
     await guardarPermisos(res.rol);

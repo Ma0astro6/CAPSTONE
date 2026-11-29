@@ -333,7 +333,6 @@ function montarCatalogo(cfg) {
     const opts = cfg.rows.map((row, i) =>
       `<option value="${i}"${hasPre && i === selected ? " selected" : ""}>${esc(labelOf(row))}${row.ubicacion ? " · " + esc(row.ubicacion) : ""}</option>`
     ).join("");
-    const pre = hasPre ? cfg.rows[selected] : null;
     modalTitle.textContent = "Agregar visita";
     modalBody.innerHTML = `
       <p class="muted-mini" id="sel-label">Visita nueva. No edita la ficha; queda en el historial.</p>
@@ -361,12 +360,14 @@ function montarCatalogo(cfg) {
           </select>
         </div>
         <div>
-          <label for="v-quien">Quién lo hizo *</label>
+          <label for="v-quien">Quién lo hizo</label>
           <input id="v-quien" type="text" placeholder="Nombre (ej. Palito-Jorge)" />
+          <small class="muted-mini">Escribe quién lo hizo, la empresa o ambos.</small>
         </div>
         <div>
           <label for="v-emp">Empresa / proveedor</label>
-          <input id="v-emp" type="text" placeholder="Cosmoplas, interno, camión…" value="${esc((pre && pre.proveedor) || "")}" />
+          <input id="v-emp" type="text" list="v-emp-lista" placeholder="Cosmoplas, camión…" />
+          <datalist id="v-emp-lista"></datalist>
         </div>
         <div class="full">
           <label for="v-det">Trabajo realizado *</label>
@@ -422,8 +423,9 @@ function montarCatalogo(cfg) {
         "<b>" + esc(labelOf(row)) + "</b>" +
         (row.ubicacion ? "<small>" + esc(row.ubicacion) + "</small>" : "") +
         (row.proveedor ? "<small>Proveedor ficha: " + esc(row.proveedor) + "</small>" : "");
-      const emp = modalBody.querySelector("#v-emp");
-      if (emp && !emp.value.trim()) emp.value = row.proveedor || "";
+      /* Solo se sugiere: si se completara sola, un olvido dejaría a la empresa como responsable. */
+      modalBody.querySelector("#v-emp-lista").innerHTML = row.proveedor
+        ? `<option value="${esc(row.proveedor)}"></option>` : "";
     }
     itemSel.addEventListener("change", syncFicha);
     syncFicha();
@@ -451,8 +453,8 @@ function montarCatalogo(cfg) {
       const costo = modalBody.querySelector("#v-costo").value.trim();
       const proxima = isoToCl(modalBody.querySelector("#v-prox").value);
       const estado = (modalBody.querySelector("#v-estado") || {}).value || "terminada";
-      if (!fecha || !quien || !detalle) {
-        msg.textContent = "Faltan fecha, quién o el trabajo realizado.";
+      if (!fecha || (!quien && !empresa) || !detalle) {
+        msg.textContent = "Faltan fecha, quién o la empresa, o el trabajo realizado.";
         if (window.cuadro) cuadro("Falta un dato", msg.textContent);
         return;
       }
@@ -487,18 +489,12 @@ function montarCatalogo(cfg) {
       btn.disabled = true;
       let visitaId = null;
       try {
-        if (window.guardarVisita) visitaId = await window.guardarVisita(row, visita);
-        if (insumoId && window.moverStock) {
-          if (!visitaId) throw new Error("La visita no quedó en la base, así que el stock no se descuenta.");
-          await window.moverStock(insumoId, "salida", cantidad, {
-            visitaId,
-            nota: "Salida por " + labelOf(row)
-          });
-        }
+        if (!window.guardarVisita) throw new Error("Esta lista no está conectada a la base.");
+        visitaId = await window.guardarVisita(row, visita, insumoId
+          ? { insumoId, cantidad, nota: "Salida por " + labelOf(row) }
+          : null);
       } catch (err) {
-        msg.textContent = visitaId
-          ? "La visita quedó guardada, pero el stock no se descontó: " + (err.message || "error")
-          : (err.message || "No se pudo guardar la visita en la base.");
+        msg.textContent = err.message || "No se pudo guardar la visita en la base.";
         if (window.cuadro) cuadro("No se guardó", msg.textContent);
         btn.disabled = false;
         return;

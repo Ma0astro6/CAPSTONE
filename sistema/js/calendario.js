@@ -88,7 +88,7 @@
     const visitas = (row.visita || []).map((v) => ({
       fecha: v.fecha || "",
       tipo: (v.tipo_trabajo && v.tipo_trabajo.nombre) || "",
-      quien: (v.trabajador && v.trabajador.nombre) || "",
+      quien: (v.trabajador && v.trabajador.nombre) || (v.proveedor && v.proveedor.nombre) || "",
       detalle: v.detalle || "",
       proxima: v.proxima_fecha || "",
       estado: v.estado || ""
@@ -121,7 +121,7 @@
     const visitas = (row.visita || []).map((v) => ({
       fecha: v.fecha || "",
       tipo: (v.tipo_trabajo && v.tipo_trabajo.nombre) || "",
-      quien: (v.trabajador && v.trabajador.nombre) || "",
+      quien: (v.trabajador && v.trabajador.nombre) || (v.proveedor && v.proveedor.nombre) || "",
       detalle: v.detalle || "",
       proxima: v.proxima_fecha || "",
       estado: v.estado || ""
@@ -163,7 +163,7 @@
       "id, nombre, ubicacion_det, proxima_programada, categoria_activo!inner(codigo, nombre, grupo), zona(nombre), visita(id, origen_visita_id, origen_fecha, fecha, detalle, costo, proxima_fecha, estado, tipo_trabajo(nombre), trabajador(nombre), proveedor(nombre))"
     ).eq("activo", true);
     const qTareas = window.db.from("tarea").select(
-      "id, nombre, tipo, fecha_inicio, fecha_fin, estado, notas, zona(nombre), visita(id, origen_visita_id, origen_fecha, fecha, detalle, proxima_fecha, estado, tipo_trabajo(nombre), trabajador(nombre))"
+      "id, nombre, tipo, fecha_inicio, fecha_fin, estado, notas, zona(nombre), visita(id, origen_visita_id, origen_fecha, fecha, detalle, proxima_fecha, estado, tipo_trabajo(nombre), trabajador(nombre), proveedor(nombre))"
     ).in("tipo", ["faena_jardin", "riego", "prevencion"]).not("estado", "in", "(hecha,cancelada)");
     const [a, t] = await Promise.all([activos, qTareas]);
     if (a.error) throw new Error(a.error.message);

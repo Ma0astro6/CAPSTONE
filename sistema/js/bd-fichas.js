@@ -83,7 +83,8 @@
       .filter((v) => v.estado !== "por_hacer")
       .sort((a, b) => orden(b).localeCompare(orden(a)) || (b.id || 0) - (a.id || 0))[0] || {};
     camposCalculados(row._bd.fuente).forEach((campo) => {
-      row[campo] = (campo === "ultima" || campo === "fecha_tv" ? ultima.fecha : ultima[campo]) || "";
+      if (campo === "quien") row.quien = ultima.quien || ultima.empresa || "";
+      else row[campo] = (campo === "ultima" || campo === "fecha_tv" ? ultima.fecha : ultima[campo]) || "";
     });
   }
 
@@ -171,15 +172,6 @@
       const propio = await db().from("usuario").select("id").eq("id", ses.id).maybeSingle();
       if (!propio.error && propio.data) {
         cache.user = propio.data.id;
-        return cache.user;
-      }
-    }
-    if (ses && ses.login) {
-      const porLogin = await db().from("usuario").select("id").eq("login", ses.login).maybeSingle();
-      if (!porLogin.error && porLogin.data) {
-        cache.user = porLogin.data.id;
-        ses.id = porLogin.data.id;
-        try { sessionStorage.setItem("SESION", JSON.stringify(ses)); } catch (e) { /* sesión de solo lectura */ }
         return cache.user;
       }
     }
@@ -434,7 +426,8 @@
     if (up.error) throw new Error(up.error.message);
   }
 
-  async function guardarVisita(row, visita) {
+  /* La visita y la salida de stock (consumo) se guardan juntas, o no se guarda ninguna. */
+  async function guardarVisita(row, visita, consumo) {
     if (!row || !row._bd || !window.db) {
       throw new Error("Este ítem no está conectado a la base. No se guardó.");
     }
@@ -442,21 +435,28 @@
     const usuarioId = await idUsuario();
     const fecha = clToIso(visita.fecha);
     if (!fecha) throw new Error("La fecha de la visita no es válida.");
-    const ins = await db().from("visita").insert({
+    if (!visita.quien && !visita.empresa) throw new Error("Falta quién lo hizo o la empresa.");
+    const datos = {
       fecha,
       activo_id: row._bd.tabla === "activo" ? row._bd.id : null,
       tarea_id: row._bd.tabla === "tarea" ? row._bd.id : null,
       tipo_trabajo_id: cache.tipo[visita.tipo] || cache.tipo["Otro"],
-      trabajador_id: await idTrabajador(visita.quien),
+      trabajador_id: visita.quien ? await idTrabajador(visita.quien) : null,
       proveedor_id: visita.empresa ? await idProveedor(visita.empresa) : null,
       detalle: String(visita.detalle || "").slice(0, 4000),
       costo: costoNum(visita.costo),
       proxima_fecha: clToIso(visita.proxima),
       estado: visita.estado === "por_hacer" ? "por_hacer" : "terminada",
       usuario_id: usuarioId
-    }).select("id").single();
-    if (ins.error) throw new Error(ins.error.message);
-    return ins.data.id;
+    };
+    const { data, error } = await db().rpc("registrar_visita", {
+      p_visita: datos,
+      p_insumo_id: consumo ? consumo.insumoId : null,
+      p_cantidad: consumo ? consumo.cantidad : null,
+      p_nota: consumo ? consumo.nota : null
+    });
+    if (error) throw new Error(error.message);
+    return data;
   }
 
   window.cargarFichas = cargarFichas;

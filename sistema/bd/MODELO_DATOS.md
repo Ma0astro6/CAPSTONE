@@ -25,8 +25,9 @@ Transversales: `proveedor`, `trabajador`, `usuario`, `insumo`, `movimiento_insum
 ## 2. Página por página
 
 ### `index.html` — Login
-- **Hoy:** cualquier usuario entra; rol en `sessionStorage` (`admin` / `user`).
-- **BD:** `usuario` (id, nombre, correo, clave_hash, rol `admin|mantencion`, activo). El "Entrar como mantención" pasa a ser un usuario real con rol `mantencion`.
+- **BD:** `usuario` (id, nombre, correo, login, clave_hash, rol, activo) y `rol`. `login_usuario` compara la clave con su hash y entrega un código de sesión que vence en 12 horas.
+- **Sesión:** `privado.sesion` (token_hash, usuario_id, creada_en, vence_en) guarda solo el hash del código. El esquema `privado` no se puede leer desde la API. El navegador guarda el código en `sessionStorage.SESION`.
+- **Administración:** las funciones de `seguridad-admin.sql` comprueban la sesión y el rol actual de la cuenta. La API no puede modificar `usuario`, `rol`, `permiso_menu` ni `inicio_boton`, y de `usuario` solo lee el `id`. Las tablas de trabajo aún no tienen permisos por rol.
 
 ### `inicio.html` — Calendario · Cierre del día · Carta Gantt
 - **Hoy:** `GANTT_OBRAS` hardcodeado en `datos.js`; cierre guardado en `sessionStorage.CIERRE_DIA`.
@@ -141,6 +142,9 @@ Transversales: `proveedor`, `trabajador`, `usuario`, `insumo`, `movimiento_insum
 - **3FN:** nada calculable se almacena (última visita, stock, IVA, totales, estado abierto).
 - **Supertipo/subtipo:** `activo` es común; solo TV necesita atributos propios (`activo_tv`). Baños y controles usan `componente`, que es genérico y sirve para cualquier activo futuro.
 - **Una sola tabla de tareas:** faena de jardín, prevención, plan anual, hito de obra y riego comparten estructura (nombre, fechas, estado, responsable). Se distinguen por `tipo_tarea`. Esto es lo que hace que el Gantt y el Cierre del día funcionen con una sola consulta.
+- **Responsable:** una `visita` tiene trabajador, proveedor o ambos (`visita_responsable`).
+- **Visita y stock:** `registrar_visita` guarda la visita y su salida en una sola operación. `revisar_salida_stock` impide que una salida deje el stock negativo (`visita-stock.sql`).
+- **Permisos por rol:** `permisos-datos.sql` usa el código de sesión, que llega en el encabezado `x-sesion`, y las opciones de `permiso_menu`. Los permisos son por tabla. No incluye los archivos de Storage. Orden: `esquema`, `roles`, `calendario`, `cierre-visitas`, `visita-stock`, `seguridad-admin` y `permisos-datos`.
 - **Historial inmutable:** `visita` y `cierre_tarea` solo se insertan. Corregir una ficha es `UPDATE activo`; nunca borra visitas.
 
 ---

@@ -219,7 +219,7 @@ Table visita {
   tarea_id         int [ref: > tarea.id]
   aviso_id         int [ref: > aviso.id]
   tipo_trabajo_id  int [not null, ref: > tipo_trabajo.id]
-  trabajador_id    int [not null, ref: > trabajador.id]
+  trabajador_id    int [ref: > trabajador.id, note: 'trabajador, proveedor o ambos']
   proveedor_id     int [ref: > proveedor.id]
   detalle          text [not null]
   costo            decimal

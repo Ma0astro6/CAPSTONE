@@ -59,8 +59,8 @@
           ? "En **Tipo ***, elige " + c.tipos + " para acortar la lista. También puedes dejar **Todos**. En **" + c.item + " ***, elige " + c.elige + "."
           : "En **" + c.item + " ***, elige " + c.elige + ".",
         "Revisa los datos que aparecen debajo para confirmar que elegiste bien.",
-        "Completa **Fecha ***, **Estado ***, **Tipo de trabajo ***, **Quién lo hizo *** y **Trabajo realizado ***.",
-        "Si lo necesitas, agrega **Empresa / proveedor**, **Costo (CLP)** y **Próxima visita**.",
+        "Completa **Fecha ***, **Estado ***, **Tipo de trabajo *** y **Trabajo realizado ***. Escribe también **Quién lo hizo**, **Empresa / proveedor** o ambos.",
+        "Si lo necesitas, agrega **Costo (CLP)** y **Próxima visita**.",
         "Si usaste un insumo, elígelo en **Insumo usado** y escribe la **Cantidad**. Se necesitan los dos datos para descontarlo.",
         "Revisa todo y presiona **Guardar mantención**."
       ],
@@ -69,8 +69,8 @@
         ["Fecha *", "Obligatoria. Viene con la fecha de hoy."],
         ["Estado *", "**Por hacerse** (viene marcado) avisa en el calendario el día de la fecha. **Terminada** deja el trabajo hecho."],
         ["Tipo de trabajo *", "Revisión, Limpieza, Reparación, Recambio, Succión / tratamiento, Preventiva u Otro."],
-        ["Quién lo hizo *", "Obligatorio. Escribe el nombre siempre igual para no repetir a la misma persona."],
-        ["Empresa / proveedor", "Opcional. Puede completarse solo con el proveedor de la ficha."],
+        ["Quién lo hizo", "Puede quedar vacío si escribes la empresa. Escribe el nombre siempre igual para no repetir a la misma persona."],
+        ["Empresa / proveedor", "Puede quedar vacío si escribes quién lo hizo. Al escribir, puede aparecer el proveedor de la ficha para elegirlo."],
         ["Trabajo realizado *", "Obligatorio. Qué se hizo, piezas usadas y observaciones."],
         ["Costo (CLP)", "Opcional. Los puntos de miles se agregan solos."],
         ["Próxima visita", "Opcional. Si la fecha es de hoy en adelante, aparece en el calendario."],
@@ -80,11 +80,12 @@
       advertencias: [
         "Si el trabajo ya se hizo, cambia **Estado *** a **Terminada** antes de guardar.",
         "La visita no se puede editar ni eliminar después. Revísala antes de guardar.",
-        "Si el aviso dice que la visita quedó guardada pero el stock no se movió, **no la guardes otra vez**. Pide a alguien con acceso a Bodega que corrija el stock."
+        "La visita y el descuento se guardan juntos. Si no alcanza el stock, no se guarda ninguno: corrige la cantidad y vuelve a guardar."
       ],
       errores: [
         [c.falta, "Elige una opción de la lista y vuelve a guardar."],
-        ["Faltan la fecha, quién lo hizo o el trabajo realizado.", "Completa esos tres datos y vuelve a guardar."],
+        ["Faltan la fecha, quién lo hizo o la empresa, o el trabajo realizado.", "Completa esos datos y vuelve a guardar."],
+        ["Falta la cantidad del insumo que se usó.", "Escribe la cantidad o elige **No descontar**."],
         conTipo ? EN_LISTA : ["La tarea no aparece en la lista", "Puede crearse en **Plan del año**, con **Crear tarea**."],
         SIN_CONEXION
       ],
@@ -95,7 +96,7 @@
         { p: pagina, sel: "#fecha", t: "La fecha", x: "Viene la de hoy. Cámbiala si el trabajo es de otro día." },
         { p: pagina, sel: "#f #estado", t: "El estado", x: "Por hacerse deja un aviso en el calendario. Si ya se hizo, elige Terminada." },
         { p: pagina, sel: "#trabajo", t: "El tipo de trabajo", x: "Elige la opción que mejor describe lo que se hizo." },
-        { p: pagina, sel: "#quien", t: "Quién lo hizo", x: "Escribe el nombre de la persona. Es obligatorio." },
+        { p: pagina, sel: "#quien", t: "Quién lo hizo", x: "Escribe el nombre de la persona. Si lo hizo una empresa, puedes dejarlo vacío y escribirla en el campo de al lado." },
         { p: pagina, sel: "#detalle", t: "El trabajo", x: "Explica qué se hizo y qué piezas se usaron. Es obligatorio." },
         { p: pagina, sel: "#proxima", t: "La próxima visita", x: "Es opcional. Si la completas, la fecha aparece en el calendario." },
         { p: pagina, sel: "#insumo", t: "El insumo usado", x: "Si usaste uno, elígelo aquí y escribe la Cantidad al lado. Si no, déjalo vacío." },
@@ -139,7 +140,7 @@
     };
   }
 
-  const PASOS_VISITA_LISTA = "En **+ Agregar visita**, elige el **Ítem ***; completa **Fecha ***, **Tipo de trabajo ***, **Quién lo hizo *** y **Trabajo realizado ***; revisa **Estado** y presiona **Guardar visita**.";
+  const PASOS_VISITA_LISTA = "En **+ Agregar visita**, elige el **Ítem ***; completa **Fecha ***, **Tipo de trabajo *** y **Trabajo realizado ***; escribe **Quién lo hizo**, **Empresa / proveedor** o ambos; revisa **Estado** y presiona **Guardar visita**.";
   const AVISOS_FICHA = [
     "**Modificar** corrige los datos de la ficha. No registra una visita ni cambia el historial.",
     "En la ventana **Agregar visita**, el estado viene en **Terminada**. Si todavía no se hace, elige **Por hacerse**.",
@@ -147,7 +148,7 @@
   ];
   const ERRORES_FICHA = [
     ["Elige un ítem de la lista.", "Elige el **Ítem *** antes de guardar la visita."],
-    ["Faltan fecha, quién o el trabajo realizado.", "Completa esos datos y presiona **Guardar visita** otra vez."],
+    ["Faltan fecha, quién o la empresa, o el trabajo realizado.", "Completa esos datos y presiona **Guardar visita** otra vez."],
     ["Esta ficha no está conectada a la base. No se guardó.", "Recarga la pantalla cuando haya conexión y vuelve a hacer el cambio."]
   ];
 
@@ -174,7 +175,11 @@
       ],
       botones: ["← Regresar", "Ayuda", "≡", "Salir"],
       advertencias: ["Guarda lo que estés escribiendo antes de regresar o salir.", "Si el administrador cambia tus permisos, los verás al volver a entrar."],
-      errores: [["No veo un módulo", "Puede que tu tipo de usuario no tenga acceso. Pregúntale al administrador."]],
+      errores: [
+        ["No veo un módulo", "Puede que tu tipo de usuario no tenga acceso. Pregúntale al administrador."],
+        ["Tu sesión venció. Sal y vuelve a entrar.", "La sesión dura hasta 12 horas. Presiona **Salir** y vuelve a entrar. Lo que no se guardó hay que escribirlo otra vez."],
+        ["No tienes permiso para hacer esto.", "Tu tipo de usuario no puede hacer ese cambio. Pregúntale al administrador."]
+      ],
       resultado: "Puedes entrar a tus pantallas, volver atrás y salir de tu cuenta.",
       relacionados: ["leer-proximos", "consultar-calendario", "crear-equipo"],
       guia: [
@@ -223,7 +228,7 @@
         ["Retomar el", "La nueva fecha. Viene la de mañana."],
         ["Por qué quedó / qué falta", "En las barras del plan y en las capacitaciones, se guarda como nota. En las visitas, es el detalle de la nueva visita por hacer. Si la dejas vacía, se copia el detalle original."],
         ["Fecha en que se hizo", "El día del trabajo. Viene la fecha de hoy y no puede ser posterior."],
-        ["Responsable", "Viene el responsable de la visita original, si tiene uno. Si lo cambias, no se copia la empresa de esa visita."],
+        ["Responsable", "Viene el responsable de la visita original, si tiene uno. Si esa visita tiene una empresa, también puedes elegirla. Si eliges a otra persona, la empresa no se copia."],
         ["Qué se hizo", "El trabajo realizado. Queda en el historial."]
       ],
       botones: ["Se hizo", "Guardar visita", "Quedó pendiente", "Dejar pendiente", "Ver ficha"],
@@ -313,8 +318,8 @@
       pasos: [
         "Abre la lista que necesitas con uno de los botones de este tutorial.",
         "Presiona **+ Agregar visita** y elige el equipo en **Ítem ***.",
-        "Completa **Fecha ***, **Tipo de trabajo ***, **Quién lo hizo *** y **Trabajo realizado ***.",
-        "Revisa **Estado**. Si lo necesitas, agrega **Empresa / proveedor**, **Costo (CLP)** y **Próxima visita**.",
+        "Completa **Fecha ***, **Tipo de trabajo *** y **Trabajo realizado ***. Escribe también **Quién lo hizo**, **Empresa / proveedor** o ambos.",
+        "Revisa **Estado**. Si lo necesitas, agrega **Costo (CLP)** y **Próxima visita**.",
         "Presiona **Guardar visita**."
       ],
       campos: [["Ítem *", "El equipo que corresponde."], ["Estado", "Viene en **Terminada**. Elige **Por hacerse** si todavía falta hacerlo."], ["Próxima visita", "Opcional. Si es de hoy en adelante, aparece en el calendario."]],
@@ -422,7 +427,7 @@
         "Entra a **Mantención general** y presiona **Reactivas**.",
         "Revisa el stock que aparece arriba y presiona **+ Agregar visita**.",
         "En **Ítem ***, elige qué se rompió y en qué zona.",
-        "Completa **Fecha ***, **Tipo de trabajo ***, **Quién lo hizo *** y **Trabajo realizado ***. Si quieres, agrega **Costo (CLP)** y **Próxima visita**.",
+        "Completa **Fecha ***, **Tipo de trabajo *** y **Trabajo realizado ***. Escribe también **Quién lo hizo**, **Empresa / proveedor** o ambos. Si quieres, agrega **Costo (CLP)** y **Próxima visita**.",
         "Revisa **Estado**: viene en **Terminada**.",
         "Si usaste un insumo, elígelo en **Descontar de bodega** y revisa la **Cantidad**.",
         "Presiona **Guardar visita**."
@@ -432,7 +437,7 @@
       advertencias: [
         "Aquí se registran visitas de ítems que ya están en la lista. No se pueden crear avisos nuevos.",
         "**Repuesto anotado** es un texto de la ficha. El stock real es el que aparece arriba.",
-        "Si el aviso dice que la visita quedó guardada pero el stock no se descontó, **no la guardes otra vez**. Pide a alguien con acceso a Bodega que corrija el stock.",
+        "La visita y el descuento se guardan juntos. Si no alcanza el stock, no se guarda ninguno: corrige la cantidad y vuelve a guardar.",
         "La visita no se puede editar ni eliminar después."
       ],
       errores: ERRORES_FICHA.concat([
@@ -446,7 +451,7 @@
         { p: "reactivas.html", sel: "#btn-visita", hasta: "#v-ok", t: "Agrega una visita", x: "Presiona «+ Agregar visita». La guía sigue cuando se abra la ventana." },
         { p: "reactivas.html", sel: "#v-item", t: "Elige el ítem", x: "Elige qué se rompió y en qué zona." },
         { p: "reactivas.html", sel: "#v-fecha", t: "Fecha y tipo", x: "Revisa la fecha. El tipo de trabajo está en el campo siguiente." },
-        { p: "reactivas.html", sel: "#v-quien", t: "Quién lo hizo", x: "Escribe el nombre de la persona. Es obligatorio." },
+        { p: "reactivas.html", sel: "#v-quien", t: "Quién lo hizo", x: "Escribe el nombre de la persona. Si lo hizo una empresa, puedes dejarlo vacío y escribirla en el campo de al lado." },
         { p: "reactivas.html", sel: "#v-det", t: "El trabajo", x: "Explica qué se hizo. Es obligatorio." },
         { p: "reactivas.html", sel: "#v-estado", t: "El estado", x: "Viene en Terminada. Si todavía falta hacerlo, elige Por hacerse." },
         { p: "reactivas.html", sel: "#v-ins", t: "El insumo", x: "Si usaste uno, elígelo y revisa la Cantidad. Si no, deja «No descuenta stock»." },
