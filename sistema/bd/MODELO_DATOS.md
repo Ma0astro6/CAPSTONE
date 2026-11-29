@@ -33,6 +33,7 @@ Transversales: `proveedor`, `trabajador`, `usuario`, `insumo`, `movimiento_insum
 - **BD:**
   - Calendario y Gantt = `SELECT` sobre `tarea` (`mostrar_gantt = true`, fechas, estado, pilar). No existe una tabla "gantt".
   - Cierre del día = `cierre_tarea` (tarea_id, fecha, resultado `hecho|pendiente`, fecha_retoma, nota, usuario_id). Al marcar *hecho* se actualiza `tarea.estado`; al marcar *pendiente* se mueve `tarea.fecha_fin` a la fecha de retoma y queda el registro.
+  - Cierre de una visita = una `visita` nueva. `origen_visita_id` y `origen_fecha` dicen qué cita cierra (la fecha de una visita por hacer o su `proxima_fecha`). Cada cita se cierra una sola vez y la visita original no se edita.
   - Vista `v_calendario`: tareas abiertas vencidas o que vencen hoy + próximas 30 días.
 
 ### `mantencion.html` — Hub MG (4 grupos)

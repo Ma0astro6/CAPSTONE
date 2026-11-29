@@ -1,5 +1,6 @@
 /* Fichas de mantención contra PostgreSQL (Supabase).
-   La fila de pantalla vive en notas (JSON). La visita nueva es una fila de la tabla visita. */
+   La fila de pantalla vive en notas (JSON). La visita nueva es una fila de la tabla visita.
+   Última, quién y detalle se calculan con las visitas terminadas: nunca se guardan en la ficha. */
 (function () {
   const CATS = [
     ["maquina", "Máquinas", "Equipos", 1],
@@ -29,6 +30,8 @@
     prevencion: { tabla: "tarea", tipo: "prevencion", nombre: (r) => r.tarea, zona: (r) => "" }
   };
 
+  const SIN_DETALLE = "Registro tomado de la planilla";
+
   const cache = { zona: null, prov: null, trab: null, tipo: null, cat: null, user: null };
 
   function db() {
@@ -56,6 +59,41 @@
     const p = String(iso).slice(0, 10).split("-");
     if (p.length !== 3) return "";
     return p[2] + "-" + p[1] + "-" + p[0];
+  }
+
+  /* Las primeras cargas ponían la fecha del día a las filas de planilla que no tenían fecha. */
+  function fechaInventada(v) {
+    if (v.detalle !== SIN_DETALLE || !v.fecha || !v.creado_en) return false;
+    const dias = Math.abs(new Date(String(v.fecha).slice(0, 10)) - new Date(String(v.creado_en).slice(0, 10))) / 86400000;
+    return dias <= 1;
+  }
+
+  /* En prevención, "quien" es el responsable de la tarea y se edita en la ficha. */
+  function camposCalculados(fuente) {
+    const campos = ["ultima", "detalle"];
+    if (fuente !== "prevencion") campos.push("quien");
+    if (fuente === "pilas") campos.push("fecha_tv");
+    return campos;
+  }
+
+  function aplicarUltima(row) {
+    if (!row || !row._bd || !(row.visitas || []).length) return;
+    const orden = (v) => clToIso(v.fecha) || "";
+    const ultima = row.visitas
+      .filter((v) => v.estado !== "por_hacer")
+      .sort((a, b) => orden(b).localeCompare(orden(a)) || (b.id || 0) - (a.id || 0))[0] || {};
+    camposCalculados(row._bd.fuente).forEach((campo) => {
+      row[campo] = (campo === "ultima" || campo === "fecha_tv" ? ultima.fecha : ultima[campo]) || "";
+    });
+  }
+
+  function notasDe(row) {
+    const ficha = limpiar(row);
+    camposCalculados(row._bd.fuente).forEach((campo) => {
+      if (campo in row._bd.original) ficha[campo] = row._bd.original[campo];
+      else delete ficha[campo];
+    });
+    return JSON.stringify(ficha);
   }
 
   function slug(s) {
@@ -269,15 +307,15 @@
         const fecha = clToIso(item.row.ultima || item.row.fecha_tv);
         const detalle = String(item.row.detalle || "").trim();
         const quien = String(item.row.quien || "").trim();
-        if (!fecha && !detalle && !quien) continue;
+        if (!fecha) continue;
         visitas.push({
-          fecha: fecha || new Date().toISOString().slice(0, 10),
+          fecha,
           activo_id: item.tabla === "activo" ? item.id : null,
           tarea_id: item.tabla === "tarea" ? item.id : null,
           tipo_trabajo_id: cache.tipo["Revisión"],
           trabajador_id: await idTrabajador(quien || "Sin nombre"),
           proveedor_id: item.row.proveedor ? await idProveedor(item.row.proveedor) : null,
-          detalle: (detalle || "Registro tomado de la planilla").slice(0, 4000),
+          detalle: (detalle || SIN_DETALLE).slice(0, 4000),
           costo: costoNum(item.row.costo),
           usuario_id: usuarioId
         });
@@ -294,13 +332,15 @@
     const col = tabla === "tarea" ? "tarea_id" : "activo_id";
     for (let i = 0; i < ids.length; i += 80) {
       const trozo = ids.slice(i, i + 80);
-      const q = await db().from("visita").select("activo_id, tarea_id, fecha, detalle, costo, proxima_fecha, tipo_trabajo(nombre), trabajador(nombre), proveedor(nombre)").in(col, trozo);
+      const q = await db().from("visita").select("id, activo_id, tarea_id, fecha, estado, creado_en, detalle, costo, proxima_fecha, tipo_trabajo(nombre), trabajador(nombre), proveedor(nombre)").in(col, trozo);
       if (q.error) throw new Error(q.error.message);
       (q.data || []).forEach((v) => {
         const id = v[col];
         if (!out[id]) out[id] = [];
         out[id].push({
-          fecha: isoToCl(v.fecha),
+          id: v.id,
+          estado: v.estado || "terminada",
+          fecha: fechaInventada(v) ? "" : isoToCl(v.fecha),
           tipo: (v.tipo_trabajo && v.tipo_trabajo.nombre) || "",
           quien: (v.trabajador && v.trabajador.nombre) || "",
           empresa: (v.proveedor && v.proveedor.nombre) || "",
@@ -331,8 +371,11 @@
     return q.data.map((r) => {
       let row = {};
       try { row = JSON.parse(r.notas || "{}"); } catch (e) { row = {}; }
+      const original = {};
+      camposCalculados(fuente).forEach((campo) => { if (campo in row) original[campo] = row[campo]; });
       row.visitas = visitas[r.id] || [];
-      row._bd = { tabla: spec.tabla, id: r.id, fuente };
+      row._bd = { tabla: spec.tabla, id: r.id, fuente, original };
+      aplicarUltima(row);
       return row;
     });
   }
@@ -344,7 +387,7 @@
     await asegurarCatalogos();
     const spec = FUENTE[row._bd.fuente];
     const limpio = limpiar(row);
-    const notas = JSON.stringify(limpio);
+    const notas = notasDe(row);
     const zonaId = await idZona(spec.zona(limpio));
     const nombre = String(spec.nombre(limpio) || "Sin nombre").trim().slice(0, spec.tabla === "tarea" ? 200 : 160);
     if (row._bd.tabla === "activo") {
@@ -413,16 +456,11 @@
       usuario_id: usuarioId
     }).select("id").single();
     if (ins.error) throw new Error(ins.error.message);
-    const limpio = limpiar(row);
-    const notas = JSON.stringify(limpio);
-    const up = row._bd.tabla === "activo"
-      ? await db().from("activo").update({ notas }).eq("id", row._bd.id)
-      : await db().from("tarea").update({ notas }).eq("id", row._bd.id);
-    if (up.error) throw new Error(up.error.message);
     return ins.data.id;
   }
 
   window.cargarFichas = cargarFichas;
   window.guardarFicha = guardarFicha;
   window.guardarVisita = guardarVisita;
+  window.aplicarUltima = aplicarUltima;
 })();

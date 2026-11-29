@@ -26,6 +26,7 @@ function clearSesion() {
   sessionStorage.removeItem("INICIO_BOTONES");
   sessionStorage.removeItem("AVISO_ENTRADA");
   sessionStorage.removeItem("PILA_VISTAS");
+  sessionStorage.removeItem("GUIA");
 }
 
 function rolLabel(rol, nombre) {
@@ -55,6 +56,10 @@ function headerHTML(sesion, crumbs) {
       <div class="logo-wrap">${LOGO}</div>
       <div class="who">${who}</div>
       <div class="spacer"></div>
+      <button type="button" class="btn btn-back btn-ayuda" aria-label="Ayuda" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 3.9"/><path d="M12 17.2v.1"/></svg>
+        <span>Ayuda</span>
+      </button>
       <div class="menu-cuenta">
         <button type="button" class="menu-barras" aria-label="Abrir menú" aria-expanded="false">
           <span></span><span></span><span></span>
@@ -180,9 +185,14 @@ function opcionVisible(codigo) {
   return map[codigo] !== false;
 }
 
+/* El enlace público quita el .html: las reglas usan siempre el nombre con .html. */
+function paginaConHtml(href) {
+  const nombre = nombrePagina(href);
+  return nombre ? nombre + ".html" : "";
+}
+
 function paginaActual() {
-  const parts = location.pathname.split("/");
-  return decodeURIComponent(parts[parts.length - 1] || "");
+  return paginaConHtml(decodeURIComponent(location.pathname));
 }
 
 function puedeVerPagina() {
@@ -347,7 +357,7 @@ async function guardarPermisos(rol) {
 
 function puedeAbrirHref(href) {
   if (!href) return false;
-  const page = String(href).split("?")[0].split("/").pop();
+  const page = paginaConHtml(href);
   if (!page || page === "inicio.html") return true;
   const op = PAGINA_MENU[page];
   if (!op) return true;
@@ -547,15 +557,23 @@ async function cargarVisitasCarta() {
   const desde = anio + "-01-01";
   const hasta = anio + "-12-31";
   const q = await window.db.from("visita").select(
-    "id, fecha, proxima_fecha, detalle, estado, trabajador(nombre), activo(nombre, ubicacion_det, zona(nombre), categoria_activo(grupo)), tarea(nombre, tipo, zona(nombre))"
+    "id, fecha, proxima_fecha, detalle, estado, activo_id, tarea_id, trabajador_id, trabajador(nombre), activo(nombre, ubicacion_det, zona(nombre), categoria_activo(grupo)), tarea(nombre, tipo, zona(nombre))"
   ).gte("fecha", desde).lte("fecha", hasta).order("fecha");
   if (q.error) throw new Error(q.error.message);
+  /* Aparte y sin fecha máxima: una cita de este año puede haberse retomado el año que viene. */
+  const cierres = await window.db.from("visita").select("origen_visita_id, origen_fecha")
+    .gte("origen_fecha", desde).order("id", { ascending: false });
+  if (cierres.error) throw new Error(cierres.error.message);
+  const cerradas = new Set((cierres.data || []).map((c) => c.origen_visita_id + "|" + String(c.origen_fecha).slice(0, 10)));
   const hoy = hoyISO();
   const carta = [];
   const pendientes = [];
   const vistos = new Set();
   function poner(item) {
-    const clave = item.nom + "|" + item.ini;
+    const hecho = item.estado === "Hecho";
+    if (!hecho && cerradas.has(item.visitaId + "|" + item.ini)) return;
+    /* Una visita hecha no tapa otra cita abierta del mismo día. */
+    const clave = item.ficha + "|" + item.ini + "|" + hecho;
     if (vistos.has(clave)) return;
     vistos.add(clave);
     carta.push(item);
@@ -569,6 +587,8 @@ async function cargarVisitasCarta() {
       || (tar && tar.tipo === "prevencion" ? "Prevención" : tar ? "Jardín" : "");
     const base = {
       visitaId: v.id,
+      trabajadorId: v.trabajador_id,
+      ficha: v.activo_id ? "a" + v.activo_id : "t" + v.tarea_id,
       pilar: "MG",
       nom: (act && act.nombre) || (tar && tar.nombre) || "Mantención",
       href: "calendario.html",
@@ -579,8 +599,8 @@ async function cargarVisitasCarta() {
     };
     poner(Object.assign({}, base, {
       id: "vis-" + v.id,
-      ini: v.fecha,
-      fin: v.fecha,
+      ini: String(v.fecha).slice(0, 10),
+      fin: String(v.fecha).slice(0, 10),
       estado: v.estado === "terminada" ? "Hecho" : (v.fecha < hoy ? "Atrasada" : "Por hacer")
     }));
     const prox = v.proxima_fecha ? String(v.proxima_fecha).slice(0, 10) : "";
@@ -610,64 +630,128 @@ async function cargarVisitasCarta() {
     window.PENDIENTES_PREV = (prevQ.data || []).filter((t) => t.fecha_fin).map((t) => ({
       id: t.id,
       nom: t.nombre,
-      fin: String(t.fecha_fin).slice(0, 10)
+      fin: String(t.fecha_fin).slice(0, 10),
+      nota: ""
     }));
+  }
+  if (window.PENDIENTES_PREV.length) {
+    const notas = await window.db.from("cierre_tarea").select("tarea_id, nota")
+      .in("tarea_id", window.PENDIENTES_PREV.map((t) => t.id))
+      .order("creado_en", { ascending: false });
+    if (notas.error) throw new Error(notas.error.message);
+    window.PENDIENTES_PREV.forEach((t) => {
+      const ultima = (notas.data || []).find((c) => c.tarea_id === t.id && c.nota);
+      t.nota = ultima ? ultima.nota : "";
+    });
   }
 }
 
-async function cerrarVisita(id, estado, extra) {
-  if (!window.db) return;
-  const proxima = (extra && extra.proxima) || "";
-  const nota = ((extra && extra.nota) || "").slice(0, 300);
-  const patch = { estado: estado === "terminada" ? "terminada" : "por_hacer" };
-  if (estado !== "terminada" && proxima) patch.fecha = proxima;
-  if (nota) patch.detalle = nota;
-  const up = await window.db.from("visita").update(patch).eq("id", Number(id));
-  if (up.error) {
-    if (window.cuadro) cuadro("No se guardó", up.error.message);
-    return;
-  }
-  if (window.cuadro) {
-    cuadro(
-      estado === "terminada" ? "Quedó hecho" : "Quedó pendiente",
-      estado === "terminada" ? "Salió del cierre de hoy." : "Se retoma el " + (proxima || "otro día") + "."
-    );
-  }
+async function refrescarCierre() {
   try { await cargarVisitasCarta(); } catch (e) { /* el cierre igual se reescribe */ }
   renderAgenda();
   if (typeof pintarAvisosEnInicio === "function") pintarAvisosEnInicio();
 }
 
-async function cerrarTarea(id, estado, extra) {
-  if (!window.db) return;
-  const proxima = (extra && extra.proxima) || "";
-  const patch = { estado: estado === "hecha" ? "hecha" : "pendiente" };
-  if (estado !== "hecha" && proxima) {
-    const actual = await window.db.from("tarea").select("fecha_inicio").eq("id", Number(id)).maybeSingle();
-    const ini = actual.data && actual.data.fecha_inicio ? String(actual.data.fecha_inicio).slice(0, 10) : "";
-    if (ini && proxima < ini) {
-      if (window.cuadro) cuadro("Revisa las fechas", "La nueva fecha no puede ser anterior al inicio de la capacitación.");
-      return;
+function noSeCerro(texto) {
+  if (window.cuadro) cuadro("No se guardó", texto);
+  return false;
+}
+
+/* Cada cierre es una visita nueva que apunta a la cita que cierra. La original no se edita. */
+async function cerrarVisita(id, citaFecha, estado, extra) {
+  const ses = getSesion();
+  if (!window.db || !ses || !ses.id) return noSeCerro("No hay sesión. Sal, vuelve a entrar y prueba otra vez.");
+  const datos = extra || {};
+  const hecha = estado === "terminada";
+  const fecha = hecha ? datos.fecha : (datos.proxima || isoMasDias(hoyISO(), 1));
+  const texto = String((hecha ? datos.detalle : datos.nota) || "").trim();
+  if (hecha && (!fecha || !datos.trabajadorId || !texto)) return noSeCerro("Completa la fecha, el responsable y qué se hizo.");
+  if (hecha && fecha > hoyISO()) return noSeCerro("La fecha del trabajo no puede ser posterior a hoy.");
+  try {
+    const q = await window.db.from("visita")
+      .select("activo_id, componente_id, tarea_id, aviso_id, tipo_trabajo_id, trabajador_id, proveedor_id, detalle")
+      .eq("id", Number(id)).maybeSingle();
+    if (q.error) throw new Error(q.error.message);
+    if (!q.data) throw new Error("No se encontró la visita original.");
+    const orig = q.data;
+    const trabajadorId = hecha ? Number(datos.trabajadorId) : orig.trabajador_id;
+    const ins = await window.db.from("visita").insert({
+      fecha,
+      estado: hecha ? "terminada" : "por_hacer",
+      activo_id: orig.activo_id,
+      componente_id: orig.componente_id,
+      tarea_id: orig.tarea_id,
+      aviso_id: orig.aviso_id,
+      tipo_trabajo_id: orig.tipo_trabajo_id,
+      trabajador_id: trabajadorId,
+      proveedor_id: trabajadorId === orig.trabajador_id ? orig.proveedor_id : null,
+      detalle: hecha ? texto.slice(0, 4000) : (texto.slice(0, 300) || orig.detalle),
+      usuario_id: ses.id,
+      origen_visita_id: Number(id),
+      origen_fecha: citaFecha
+    });
+    if (ins.error && ins.error.code === "23505") {
+      noSeCerro("Esta cita ya estaba cerrada. No se agregó otra visita.");
+      await refrescarCierre();
+      return true;
     }
-    patch.fecha_fin = proxima;
+    if (ins.error) throw new Error(ins.error.message);
+  } catch (err) {
+    return noSeCerro(err.message || "No se pudo guardar el cierre.");
   }
-  const up = await window.db.from("tarea").update(patch).eq("id", Number(id));
-  if (up.error) {
-    if (window.cuadro) cuadro("No se guardó", up.error.message);
-    return;
+  if (window.cuadro) {
+    cuadro(
+      hecha ? "Quedó hecho" : "Quedó pendiente",
+      hecha ? "La visita se agregó al historial." : "Se retoma el " + fecha + "."
+    );
+  }
+  await refrescarCierre();
+  return true;
+}
+
+async function cerrarTarea(id, estado, extra) {
+  const ses = getSesion();
+  if (!window.db || !ses || !ses.id) return noSeCerro("No hay sesión. Sal, vuelve a entrar y prueba otra vez.");
+  const hecha = estado === "hecha";
+  const proxima = hecha ? null : ((extra && extra.proxima) || isoMasDias(hoyISO(), 1));
+  const nota = String((extra && extra.nota) || "").trim().slice(0, 300);
+  const patch = { estado: hecha ? "hecha" : "pendiente" };
+  try {
+    if (!hecha) {
+      const actual = await window.db.from("tarea").select("fecha_inicio").eq("id", Number(id)).maybeSingle();
+      if (actual.error) throw new Error(actual.error.message);
+      const ini = actual.data && actual.data.fecha_inicio ? String(actual.data.fecha_inicio).slice(0, 10) : "";
+      if (ini && proxima < ini) {
+        if (window.cuadro) cuadro("Revisa las fechas", "La nueva fecha no puede ser anterior al inicio de la capacitación.");
+        return false;
+      }
+      patch.fecha_fin = proxima;
+    }
+    const ins = await window.db.from("cierre_tarea").insert({
+      tarea_id: Number(id),
+      fecha: hoyISO(),
+      resultado: hecha ? "hecho" : "pendiente",
+      fecha_retoma: proxima,
+      nota: nota || null,
+      usuario_id: ses.id
+    });
+    if (ins.error) throw new Error(ins.error.message);
+    const up = await window.db.from("tarea").update(patch).eq("id", Number(id));
+    if (up.error) throw new Error(up.error.message);
+  } catch (err) {
+    return noSeCerro(err.message || "No se pudo guardar el cierre.");
   }
   const nombre = (window.PENDIENTES_PREV || []).find((t) => String(t.id) === String(id));
   if (window.cuadro) {
     cuadro(
-      estado === "hecha" ? "Quedó hecho" : "Quedó pendiente",
-      estado === "hecha"
+      hecha ? "Quedó hecho" : "Quedó pendiente",
+      hecha
         ? (nombre ? nombre.nom : "La capacitación") + " salió de lo que se acerca."
-        : "Se retoma el " + (proxima || "otro día") + "."
+        : "Se retoma el " + proxima + "."
     );
   }
-  try { await cargarVisitasCarta(); } catch (e) { /* el cierre igual se reescribe */ }
-  renderAgenda();
-  if (typeof pintarAvisosEnInicio === "function") pintarAvisosEnInicio();
+  await refrescarCierre();
+  return true;
 }
 
 function calTarjetas(hoy) {
@@ -760,7 +844,7 @@ function cierreHTML() {
             <a class="btn btn-mini btn-ghost" href="${it.href}">Ver ficha</a>
           </div>
         </article>`).concat(visitas.map((it) => `
-        <article class="cierre-card" data-visita="${it.visitaId}">
+        <article class="cierre-card" data-visita="${it.visitaId}" data-cita="${it.ini}">
           <div>
             <b>${escTarea(it.nom)}</b>
             <small>${escTarea(it.lugar || it.grupo || "Mantención")} · ${ganttFmt(it.ini)} · por hacer${it.quien ? " · " + escTarea(it.quien) : ""}</small>
@@ -775,6 +859,7 @@ function cierreHTML() {
           <div>
             <b>${escTarea(it.nom)}</b>
             <small>Prevención · ${ganttFmt(it.fin)} · capacitación</small>
+            ${it.nota ? `<em class="cierre-nota">${escTarea(it.nota)}</em>` : ""}
           </div>
           <div class="cierre-actions">
             <button type="button" class="btn btn-mini btn-mini-gold" data-tarea-accion="hecho">Se hizo</button>
@@ -802,12 +887,23 @@ function cierreHTML() {
           <h3 id="cierre-modal-title">Quedó pendiente</h3>
           <button class="btn btn-ghost" type="button" id="cierre-modal-x">Cerrar</button>
         </div>
-        <p class="note">Indique la fecha de retoma. El trabajo permanece en el calendario y en la carta Gantt.</p>
         <input type="hidden" id="cierre-id" />
+        <div id="cierre-pendiente">
+        <p class="note">Indique la fecha de retoma. El trabajo permanece en el calendario y en la carta Gantt.</p>
         <label for="cierre-prox">Retomar el</label>
         <input type="date" id="cierre-prox" />
         <label for="cierre-nota">Por qué quedó / qué falta</label>
         <input type="text" id="cierre-nota" placeholder="Ej. faltó pintura, visita se movió, no llegó el maestro" />
+        </div>
+        <div id="cierre-hecha" hidden>
+        <p class="note">Se agrega una visita terminada. La visita original no cambia.</p>
+        <label for="cierre-fecha">Fecha en que se hizo *</label>
+        <input type="date" id="cierre-fecha" />
+        <label for="cierre-quien">Responsable *</label>
+        <select id="cierre-quien"></select>
+        <label for="cierre-detalle">Qué se hizo *</label>
+        <input type="text" id="cierre-detalle" placeholder="Ej. se cambió la válvula y quedó funcionando" />
+        </div>
         <button class="btn btn-gold" type="button" id="cierre-ok" style="margin-top:14px">Dejar pendiente</button>
       </div>
     </div>`;
@@ -1011,6 +1107,48 @@ function cartaAnioHTML(items, anio) {
     </section>`;
 }
 
+async function llenarResponsables(select, actualId) {
+  select.innerHTML = '<option value="">Cargando…</option>';
+  const pedido = String(Number(select.dataset.pedido || 0) + 1);
+  select.dataset.pedido = pedido;
+  let q;
+  try {
+    q = await window.db.from("trabajador").select("id, nombre, activo").order("nombre");
+  } catch (err) {
+    q = { error: err };
+  }
+  if (select.dataset.pedido !== pedido) return;
+  if (q.error) {
+    select.innerHTML = '<option value="">No se pudo cargar la lista</option>';
+    noSeCerro("No se pudo cargar la lista de responsables. Cierra este cuadro y prueba otra vez.");
+    return;
+  }
+  const lista = (q.data || []).filter((t) => t.nombre !== "Sin nombre" && (t.activo !== false || t.id === actualId));
+  select.innerHTML = '<option value="">Elige un responsable</option>' + lista.map((t) =>
+    `<option value="${t.id}"${t.id === actualId ? " selected" : ""}>${escTarea(t.nombre)}</option>`).join("");
+}
+
+function abrirCierre(modal, modo, id, cita) {
+  const hecha = modo === "visita-hecha";
+  modal.dataset.modo = modo;
+  modal.dataset.cita = cita || "";
+  document.getElementById("cierre-id").value = id;
+  document.getElementById("cierre-modal-title").textContent = hecha ? "Se hizo" : "Quedó pendiente";
+  document.getElementById("cierre-ok").textContent = hecha ? "Guardar visita" : "Dejar pendiente";
+  document.getElementById("cierre-pendiente").hidden = hecha;
+  document.getElementById("cierre-hecha").hidden = !hecha;
+  document.getElementById("cierre-prox").value = isoMasDias(hoyISO(), 1);
+  document.getElementById("cierre-nota").value = "";
+  document.getElementById("cierre-fecha").value = hoyISO();
+  document.getElementById("cierre-fecha").max = hoyISO();
+  document.getElementById("cierre-detalle").value = "";
+  if (hecha) {
+    const it = (window.PENDIENTES_VISITA || []).find((v) => String(v.visitaId) === String(id) && v.ini === cita);
+    llenarResponsables(document.getElementById("cierre-quien"), it ? it.trabajadorId : null);
+  }
+  modal.hidden = false;
+}
+
 function bindCierre() {
   const board = document.querySelector(".cierre-board");
   const modal = document.getElementById("cierre-modal");
@@ -1035,29 +1173,16 @@ function bindCierre() {
         cerrarTarea(tid, "hecha", {});
         return;
       }
-      if (!modal) return;
-      modal.dataset.modo = "tarea";
-      document.getElementById("cierre-id").value = tid;
-      document.getElementById("cierre-prox").value = isoMasDias(hoyISO(), 1);
-      document.getElementById("cierre-nota").value = "";
-      modal.hidden = false;
+      if (modal) abrirCierre(modal, "tarea", tid);
       return;
     }
     const vbtn = ev.target.closest("[data-visita-accion]");
     if (vbtn) {
       const vcard = vbtn.closest("[data-visita]");
       const vid = vcard && vcard.getAttribute("data-visita");
-      if (!vid) return;
-      if (vbtn.getAttribute("data-visita-accion") === "hecho") {
-        cerrarVisita(vid, "terminada", {});
-        return;
-      }
-      if (!modal) return;
-      modal.dataset.modo = "visita";
-      document.getElementById("cierre-id").value = vid;
-      document.getElementById("cierre-prox").value = isoMasDias(hoyISO(), 1);
-      document.getElementById("cierre-nota").value = "";
-      modal.hidden = false;
+      if (!vid || !modal) return;
+      const modo = vbtn.getAttribute("data-visita-accion") === "hecho" ? "visita-hecha" : "visita";
+      abrirCierre(modal, modo, vid, vcard.getAttribute("data-cita"));
       return;
     }
     const btn = ev.target.closest("[data-cierre]");
@@ -1069,26 +1194,39 @@ function bindCierre() {
       registrarCierre(id, "Hecho", {});
       return;
     }
-    if (!modal) return;
-    modal.dataset.modo = "gantt";
-    document.getElementById("cierre-id").value = id;
-    document.getElementById("cierre-prox").value = isoMasDias(hoyISO(), 1);
-    document.getElementById("cierre-nota").value = "";
-    modal.hidden = false;
+    if (modal) abrirCierre(modal, "gantt", id);
   });
   if (!modal || modal.dataset.bound) return;
   modal.dataset.bound = "1";
   document.getElementById("cierre-modal-x").onclick = () => { modal.hidden = true; };
   modal.addEventListener("click", (ev) => { if (ev.target === modal) modal.hidden = true; });
-  document.getElementById("cierre-ok").onclick = () => {
+  const ok = document.getElementById("cierre-ok");
+  ok.onclick = async () => {
     const id = document.getElementById("cierre-id").value;
     const proxima = document.getElementById("cierre-prox").value || isoMasDias(hoyISO(), 1);
     const nota = document.getElementById("cierre-nota").value.trim();
     const modo = modal.dataset.modo || "gantt";
-    modal.hidden = true;
-    if (modo === "visita") cerrarVisita(id, "por_hacer", { proxima, nota });
-    else if (modo === "tarea") cerrarTarea(id, "pendiente", { proxima, nota });
-    else registrarCierre(id, "Pendiente", { proxima, nota });
+    if (modo === "gantt") {
+      modal.hidden = true;
+      registrarCierre(id, "Pendiente", { proxima, nota });
+      return;
+    }
+    /* Si no se guarda, el cuadro queda abierto con lo escrito. */
+    ok.disabled = true;
+    let listo = false;
+    if (modo === "visita-hecha") {
+      listo = await cerrarVisita(id, modal.dataset.cita, "terminada", {
+        fecha: document.getElementById("cierre-fecha").value,
+        trabajadorId: document.getElementById("cierre-quien").value,
+        detalle: document.getElementById("cierre-detalle").value
+      });
+    } else if (modo === "visita") {
+      listo = await cerrarVisita(id, modal.dataset.cita, "por_hacer", { proxima, nota });
+    } else {
+      listo = await cerrarTarea(id, "pendiente", { proxima, nota });
+    }
+    ok.disabled = false;
+    if (listo) modal.hidden = true;
   };
 }
 
@@ -1175,7 +1313,7 @@ function abrirDetalleAgenda(it) {
         <td>${escTarea(fechaLinda(v.fecha))}</td>
         <td>${escTarea(v.tipo || "—")}</td>
         <td>${escTarea(v.quien || "—")}</td>
-        <td>${escTarea(v.detalle || "—")}</td>
+        <td>${v.estado === "por_hacer" ? "Programada: " : ""}${escTarea(v.detalle || "—")}</td>
       </tr>`).join("")}
       </tbody></table>`
     : `<p class="muted-mini">Todavía no hay visitas anotadas para esta tarea.</p>`;
@@ -1259,6 +1397,103 @@ function bindMenu() {
   });
 }
 
+/* Centro de Ayuda: el estilo entra con la barra; el contenido se carga recién cuando se usa. */
+const AYUDA_VER = "2";
+const AYUDA_BASE = (function () {
+  const src = document.currentScript && document.currentScript.src;
+  return src ? new URL("../", src).href : "../";
+})();
+let ayudaCarga = null;
+let ayudaEstilo = null;
+
+function cargarEstiloAyuda() {
+  if (!ayudaEstilo) {
+    ayudaEstilo = new Promise((listo, falla) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = AYUDA_BASE + "css/ayuda.css?v=" + AYUDA_VER;
+      link.onload = listo;
+      link.onerror = () => {
+        link.remove();
+        ayudaEstilo = null;
+        falla(new Error("No se pudo cargar el estilo de la ayuda."));
+      };
+      document.head.appendChild(link);
+    });
+    ayudaEstilo.catch(() => {});
+  }
+  return ayudaEstilo;
+}
+
+function cargarScriptAyuda(nombre) {
+  return new Promise((listo, falla) => {
+    const script = document.createElement("script");
+    script.src = AYUDA_BASE + "js/" + nombre + "?v=" + AYUDA_VER;
+    script.onload = listo;
+    script.onerror = () => {
+      script.remove();
+      falla(new Error("No se pudo cargar " + nombre + "."));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+function cargarAyuda() {
+  if (!ayudaCarga) {
+    ayudaCarga = cargarEstiloAyuda()
+      .then(() => cargarScriptAyuda("ayuda-datos.js"))
+      .then(() => cargarScriptAyuda("ayuda-guia.js"))
+      .then(() => cargarScriptAyuda("ayuda.js"));
+    ayudaCarga.catch(() => { ayudaCarga = null; });
+  }
+  return ayudaCarga;
+}
+
+function usarAyuda(accion) {
+  return cargarAyuda().then(() => accion(window.AYUDA)).catch((err) => {
+    console.error(err);
+    cuadro("No se abrió la ayuda", "Revisa la conexión y presiona Ayuda otra vez.");
+  });
+}
+
+function pideAyuda() {
+  return /^#ayuda(=|$)/.test(location.hash);
+}
+
+function bindAyuda() {
+  const btn = document.querySelector(".btn-ayuda");
+  if (!btn) return;
+  cargarEstiloAyuda().catch(() => {});
+  btn.addEventListener("click", () => usarAyuda((ayuda) => ayuda.abrir()));
+  window.addEventListener("hashchange", () => {
+    if (!window.AYUDA && pideAyuda()) usarAyuda((ayuda) => ayuda.arrancar());
+  });
+  if (pideAyuda() || sessionStorage.getItem("GUIA")) usarAyuda((ayuda) => ayuda.arrancar());
+}
+
+/* Recuerda cómo estaba cada campo al entrar en él, para avisar antes de salir desde la ayuda. */
+const camposTocados = new Map();
+
+function valorCampo(campo) {
+  return campo.type === "checkbox" || campo.type === "radio" ? String(campo.checked) : campo.value;
+}
+
+document.addEventListener("focusin", (ev) => {
+  const campo = ev.target;
+  if (!campo.matches || !campo.matches("input:not([type=search]), textarea, select")) return;
+  if (campo.closest("#ayuda-panel") || camposTocados.has(campo)) return;
+  camposTocados.set(campo, valorCampo(campo));
+});
+
+function hayCambiosSinGuardar() {
+  let hay = false;
+  camposTocados.forEach((antes, campo) => {
+    if (!campo.isConnected) camposTocados.delete(campo);
+    else if (campo.getClientRects().length && valorCampo(campo) !== antes) hay = true;
+  });
+  return hay;
+}
+
 function mount(crumbs, opts) {
   const host = document.getElementById("shell");
   if (!host) return;
@@ -1276,6 +1511,7 @@ function mount(crumbs, opts) {
   applyCierreToGantt();
   host.insertAdjacentHTML("afterbegin", headerHTML(sesion, crumbs) + crumbHTML(crumbs));
   bindMenu();
+  bindAyuda();
   bindRegresar();
   bindDetalleTarea();
   if (opts && opts.agenda) {

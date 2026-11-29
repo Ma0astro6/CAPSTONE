@@ -273,6 +273,9 @@ CREATE TABLE visita (
   proxima_fecha   DATE,
   usuario_id      INT NOT NULL REFERENCES usuario(id),
   creado_en       TIMESTAMP NOT NULL DEFAULT NOW(),
+  origen_visita_id INT REFERENCES visita(id),      -- cierre del día: visita que tenía la cita
+  origen_fecha    DATE,                            -- cierre del día: fecha de la cita que se cierra
+  CONSTRAINT visita_origen_completo CHECK ((origen_visita_id IS NULL) = (origen_fecha IS NULL)),
   -- una visita es sobre un activo, una tarea o un aviso (al menos uno)
   CHECK (activo_id IS NOT NULL OR tarea_id IS NOT NULL OR aviso_id IS NOT NULL)
 );
@@ -328,6 +331,7 @@ CREATE INDEX ix_activo_zona        ON activo(zona_id);
 CREATE INDEX ix_visita_activo_f    ON visita(activo_id, fecha DESC);
 CREATE INDEX ix_visita_comp_f      ON visita(componente_id, fecha DESC);
 CREATE INDEX ix_visita_tarea_f     ON visita(tarea_id, fecha DESC);
+CREATE UNIQUE INDEX ux_visita_origen ON visita(origen_visita_id, origen_fecha); -- una cita se cierra una sola vez
 CREATE INDEX ix_tarea_fechas       ON tarea(fecha_inicio, fecha_fin);
 CREATE INDEX ix_tarea_estado       ON tarea(estado);
 CREATE INDEX ix_tarea_obra         ON tarea(obra_id);
@@ -339,7 +343,7 @@ CREATE INDEX ix_cierre_tarea_f     ON cierre_tarea(tarea_id, fecha DESC);
 -- 10. Vistas (lo que las páginas leen; nada de esto se guarda)
 -- ---------------------------------------------------------------------
 
--- Última visita por activo (columnas "Última", "Quién" de las listas MG)
+-- Última visita terminada por activo (columnas "Última", "Quién" de las listas MG)
 CREATE VIEW v_activo_ultima_visita AS
 SELECT a.id            AS activo_id,
        a.nombre,
@@ -357,7 +361,7 @@ LEFT JOIN zona z        ON z.id = a.zona_id
 LEFT JOIN proveedor p   ON p.id = a.proveedor_id
 LEFT JOIN LATERAL (
   SELECT v.* FROM visita v
-  WHERE v.activo_id = a.id
+  WHERE v.activo_id = a.id AND v.estado = 'terminada'
   ORDER BY v.fecha DESC, v.id DESC
   LIMIT 1
 ) uv ON TRUE
@@ -367,7 +371,7 @@ WHERE a.activo;
 -- Último recambio por componente (pilas TV / deco; lavamanos / tina / porta rollo)
 CREATE VIEW v_componente_ultima_visita AS
 SELECT co.id AS componente_id, co.activo_id, co.nombre, co.especificacion, co.estado,
-       (SELECT MAX(v.fecha) FROM visita v WHERE v.componente_id = co.id) AS ultima_fecha
+       (SELECT MAX(v.fecha) FROM visita v WHERE v.componente_id = co.id AND v.estado = 'terminada') AS ultima_fecha
 FROM componente co;
 
 -- Stock actual por insumo y su semáforo

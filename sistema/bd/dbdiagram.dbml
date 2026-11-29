@@ -226,6 +226,12 @@ Table visita {
   proxima_fecha    date
   usuario_id       int [not null, ref: > usuario.id]
   creado_en        timestamp
+  origen_visita_id int [ref: > visita.id, note: 'visita que tenía la cita que se cierra']
+  origen_fecha     date [note: 'fecha de esa cita']
+
+  indexes {
+    (origen_visita_id, origen_fecha) [unique]
+  }
 }
 
 // ---------- Presupuesto ----------

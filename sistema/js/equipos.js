@@ -249,16 +249,13 @@
         estado: document.querySelector("#f select#estado").value
       };
       const row = it.row;
-      const antes = { ultima: row.ultima, quien: row.quien, detalle: row.detalle };
-      row.ultima = fecha;
-      row.quien = quien;
-      row.detalle = detalle;
       const btn = $("f").querySelector("button");
       btn.disabled = true;
       btn.textContent = "Guardando…";
       try {
         if (!window.guardarVisita || !row._bd) throw new Error("Este ítem no está conectado a la base.");
         const visitaId = await window.guardarVisita(row, visita);
+        visita.id = visitaId;
         const insumoId = Number($("insumo") && $("insumo").value);
         const cant = Number($("ins-cant") && $("ins-cant").value);
         visita._stock = " No se descontó stock. Si se gastó algo, corrígelo en Bodega.";
@@ -274,9 +271,6 @@
           }
         }
       } catch (err) {
-        row.ultima = antes.ultima;
-        row.quien = antes.quien;
-        row.detalle = antes.detalle;
         msg.textContent = err.message || "No se pudo guardar.";
         if (window.cuadro) cuadro("No se guardó", msg.textContent);
         btn.disabled = false;
@@ -285,6 +279,7 @@
       }
       if (!Array.isArray(row.visitas)) row.visitas = [];
       row.visitas.push(visita);
+      if (window.aplicarUltima) window.aplicarUltima(row);
       if ($("tipo")) $("tipo").value = "";
       $("fecha").value = hoyISO();
       $("trabajo").selectedIndex = 0;
@@ -395,7 +390,7 @@
         (visitas.length
           ? '<table class="data hist"><thead><tr><th>Fecha</th><th>Tipo</th><th>Quién</th><th>Trabajo</th></tr></thead><tbody>' +
             visitas.map((v) => "<tr><td>" + esc(v.fecha) + "</td><td>" + esc(v.tipo || "—") + "</td><td>" +
-              esc(v.quien || "—") + "</td><td>" + esc(v.detalle || "—") + "</td></tr>").join("") +
+              esc(v.quien || "—") + "</td><td>" + (v.estado === "por_hacer" ? "Programada: " : "") + esc(v.detalle || "—") + "</td></tr>").join("") +
             "</tbody></table>"
           : '<p class="muted-mini">Aún no hay visitas registradas.</p>') +
         '<a class="btn btn-green" href="' + cfg.crear + '" style="margin-top:14px">Crear mantención</a>';

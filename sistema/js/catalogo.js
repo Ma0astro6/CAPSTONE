@@ -56,7 +56,7 @@ function clToSort(s) {
 
 function seedVisitas(row, dateKey) {
   if (!Array.isArray(row.visitas)) row.visitas = [];
-  if (row.visitas.length) return;
+  if (row.visitas.length || row._bd) return;
   const fecha = dateKey ? row[dateKey] : row.ultima;
   if (fecha || row.quien || row.detalle) {
     row.visitas.push({
@@ -65,16 +65,6 @@ function seedVisitas(row, dateKey) {
       detalle: row.detalle || ""
     });
   }
-}
-
-function applyUltima(row, dateKey) {
-  const list = (row.visitas || []).slice().sort((a, b) => clToSort(b.fecha) - clToSort(a.fecha));
-  const last = list[0];
-  if (!last) return;
-  if (dateKey) row[dateKey] = last.fecha;
-  else row.ultima = last.fecha;
-  if ("quien" in row) row.quien = last.quien || "";
-  if ("detalle" in row) row.detalle = last.detalle || "";
 }
 
 function tabsGrupo(actual, items) {
@@ -290,7 +280,7 @@ function montarCatalogo(cfg) {
           <td>${esc(v.tipo) || "—"}</td>
           <td>${esc(v.quien) || "—"}</td>
           <td>${esc(v.empresa) || "—"}</td>
-          <td>${esc(v.detalle) || "—"}</td>
+          <td>${v.estado === "por_hacer" ? "Programada: " : ""}${esc(v.detalle) || "—"}</td>
           <td>${v.costo ? esc(window.textoMonto ? textoMonto(v.costo) : v.costo) : "—"}</td>
           <td>${esc(v.proxima) || "—"}</td>
         </tr>`).join("")}</tbody></table>`
@@ -513,8 +503,9 @@ function montarCatalogo(cfg) {
         btn.disabled = false;
         return;
       }
+      visita.id = visitaId;
       row.visitas.push(visita);
-      applyUltima(row, cfg.dateKey);
+      if (window.aplicarUltima) window.aplicarUltima(row);
       saveMG();
       selected = i;
       closeModal();

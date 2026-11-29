@@ -43,9 +43,11 @@
 
   function citasDe(row, hoy) {
     const fechas = new Map();
+    const cerradas = new Set((row.visita || []).filter((v) => v.origen_visita_id)
+      .map((v) => v.origen_visita_id + "|" + v.origen_fecha));
     (row.visita || []).forEach((v) => {
-      if (v.estado === "por_hacer" && v.fecha) fechas.set(String(v.fecha), "por_hacer");
-      if (v.proxima_fecha && String(v.proxima_fecha) >= hoy) {
+      if (v.estado === "por_hacer" && v.fecha && !cerradas.has(v.id + "|" + v.fecha)) fechas.set(String(v.fecha), "por_hacer");
+      if (v.proxima_fecha && String(v.proxima_fecha) >= hoy && !cerradas.has(v.id + "|" + v.proxima_fecha)) {
         const dia = String(v.proxima_fecha);
         if (!fechas.has(dia)) fechas.set(dia, "proxima");
       }
@@ -158,10 +160,10 @@
   async function cargarAgenda() {
     if (!window.db) throw new Error("No hay conexión a la base.");
     const activos = window.db.from("activo").select(
-      "id, nombre, ubicacion_det, proxima_programada, categoria_activo!inner(codigo, nombre, grupo), zona(nombre), visita(fecha, detalle, costo, proxima_fecha, estado, tipo_trabajo(nombre), trabajador(nombre), proveedor(nombre))"
+      "id, nombre, ubicacion_det, proxima_programada, categoria_activo!inner(codigo, nombre, grupo), zona(nombre), visita(id, origen_visita_id, origen_fecha, fecha, detalle, costo, proxima_fecha, estado, tipo_trabajo(nombre), trabajador(nombre), proveedor(nombre))"
     ).eq("activo", true);
     const qTareas = window.db.from("tarea").select(
-      "id, nombre, tipo, fecha_inicio, fecha_fin, estado, notas, zona(nombre), visita(fecha, detalle, proxima_fecha, estado, tipo_trabajo(nombre), trabajador(nombre))"
+      "id, nombre, tipo, fecha_inicio, fecha_fin, estado, notas, zona(nombre), visita(id, origen_visita_id, origen_fecha, fecha, detalle, proxima_fecha, estado, tipo_trabajo(nombre), trabajador(nombre))"
     ).in("tipo", ["faena_jardin", "riego", "prevencion"]).not("estado", "in", "(hecha,cancelada)");
     const [a, t] = await Promise.all([activos, qTareas]);
     if (a.error) throw new Error(a.error.message);
