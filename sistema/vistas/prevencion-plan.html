@@ -42,9 +42,9 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/config.js"></script>
-  <script src="../js/supabase-client.js?v=1"></script>
+  <script src="../js/supabase-client.js?v=2"></script>
   <script src="../js/datos.js?v=9"></script>
-  <script src="../js/app.js?v=63"></script>
+  <script src="../js/app.js?v=64"></script>
   <script>
     mount([{label:"Inicio", href:"inicio.html"},{label:"Mantención", href:"mantencion.html"},{label:"Plan del año", href:"prevencion-plan.html"}], { agenda: false });
 
@@ -302,11 +302,7 @@
       pintar(Number(b.getAttribute("data-anio")));
     });
 
-    async function cargar() {
-      if (!window.db) {
-        host.innerHTML = '<p class="note">No hay conexión a la base.</p>';
-        return;
-      }
+    async function leerPlan() {
       const q = await window.db.from("tarea")
         .select("id, nombre, fecha_inicio, fecha_fin, estado, notas")
         .eq("tipo", "prevencion")
@@ -314,12 +310,11 @@
         .not("fecha_inicio", "is", null)
         .not("fecha_fin", "is", null)
         .order("fecha_inicio");
-      if (q.error) {
-        host.innerHTML = '<p class="note">' + q.error.message + '</p>';
-        if (window.cuadro) cuadro("No se cargó", q.error.message);
-        return;
-      }
-      tareas = q.data || [];
+      if (q.error) throw new Error(q.error.message);
+      return q.data || [];
+    }
+
+    function pintarAnios() {
       const anos = new Set([new Date().getFullYear()]);
       tareas.forEach((t) => {
         anos.add(Number(String(t.fecha_inicio).slice(0, 4)));
@@ -327,9 +322,36 @@
       });
       const lista = [...anos].filter((n) => n > 2000).sort((a, b) => a - b);
       anios.innerHTML = lista.map((n) => `<button type="button" data-anio="${n}">${n}</button>`).join("");
+      return lista;
+    }
+
+    async function cargar() {
+      if (!window.db) {
+        host.innerHTML = '<p class="note">No hay conexión a la base.</p>';
+        return;
+      }
+      try {
+        tareas = await leerPlan();
+      } catch (err) {
+        host.innerHTML = '<p class="note">' + err.message + '</p>';
+        if (window.cuadro) cuadro("No se cargó", err.message);
+        return;
+      }
+      const lista = pintarAnios();
       const actual = new Date().getFullYear();
       const conDatos = lista.filter((n) => tareas.some((t) => toca(t, n)));
       pintar(tareas.some((t) => toca(t, actual)) ? actual : (conDatos[conDatos.length - 1] || actual));
+      autoActualizar("plan", leerPlan, (datos) => {
+        tareas = datos;
+        pintarAnios();
+        pintar(anioVisto);
+      }, {
+        cuidaCampos: true,
+        ocupado: () => {
+          const form = document.getElementById("plan-form");
+          return !!(form && !form.hidden);
+        }
+      });
     }
 
     cargar();

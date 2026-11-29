@@ -51,7 +51,7 @@
     });
   }
 
-  async function cargar() {
+  async function leerTodo() {
     const [tr, en, ch, ar, pr] = await Promise.all([
       window.db.from("trabajador").select("id, nombre, tipo, proveedor_id, activo").order("nombre"),
       window.db.from("entrega").select("id, trabajador_id, clase, item, fecha, cantidad, nota").order("fecha", { ascending: false }),
@@ -64,12 +64,16 @@
     if (ch.error) throw new Error(ch.error.message);
     if (ar.error) throw new Error(ar.error.message);
     if (pr.error) throw new Error(pr.error.message);
-    gente = tr.data || [];
-    entregas = en.data || [];
-    charlas = ch.data || [];
-    archivos = ar.data || [];
-    proveedores = pr.data || [];
+    return [tr, en, ch, ar, pr].map((q) => q.data || []);
+  }
+
+  function usar(datos) {
+    [gente, entregas, charlas, archivos, proveedores] = datos;
     if (elegido && !gente.some((t) => t.id === elegido)) elegido = null;
+  }
+
+  async function cargar() {
+    usar(await leerTodo());
   }
 
   function pintarLista() {
@@ -390,7 +394,15 @@
   document.getElementById("quitar-no").onclick = () => { quitando = null; document.getElementById("quitar-modal").hidden = true; };
   document.getElementById("quitar-si").onclick = confirmarQuitar;
 
-  cargar().then(pintar).catch((err) => {
+  cargar().then(() => {
+    pintar();
+    if (window.autoActualizar) {
+      autoActualizar("trabajadores", leerTodo, (datos) => {
+        usar(datos);
+        pintar();
+      }, { cuidaCampos: true });
+    }
+  }).catch((err) => {
     root.innerHTML = '<p class="note">' + esc(err.message || "No se pudo cargar el archivo.") + "</p>";
   });
 })();

@@ -269,13 +269,23 @@
     if (q) q.addEventListener("input", dibujar);
     try {
       if (msg) msg.textContent = "Cargando zonas…";
-      zonas = await zonasHub();
-      obras = await leer(
-        db().from("obra")
-          .select("id, zona_id, nombre, tipo, estado, fecha_inicio, notas")
-          .order("id", { ascending: false })
-      );
-      gastos = await leer(db().from("v_compra").select("obra_id, total, fecha"));
+      const leerHub = async () => [
+        await zonasHub(),
+        await leer(
+          db().from("obra")
+            .select("id, zona_id, nombre, tipo, estado, fecha_inicio, notas")
+            .order("id", { ascending: false })
+        ),
+        await leer(db().from("v_compra").select("obra_id, total, fecha"))
+      ];
+      [zonas, obras, gastos] = await leerHub();
+      if (window.autoActualizar) {
+        autoActualizar("obras", leerHub, (datos) => {
+          [zonas, obras, gastos] = datos;
+          pintarAnios();
+          dibujar();
+        });
+      }
       const pedido = Number(typeof qs === "function" ? qs("anio") : 0);
       if (pedido) anio = pedido;
       pintarAnios();
@@ -330,6 +340,16 @@
       const obras = todas.filter((o) => obraDelAnio(o, anio));
       const obra = elegirObra(obras);
       const provs = await proveedores();
+      const leerZona = async () => {
+        const lista = await obrasDe(zona.id);
+        const actual = elegirObra(lista.filter((o) => obraDelAnio(o, anio)));
+        return {
+          obra: actual,
+          provs: await proveedores(),
+          compras: actual ? await comprasDe(actual.id) : [],
+          hitos: actual ? await hitosDe(actual.id) : []
+        };
+      };
 
       if (!obra) {
         abrir.hidden = false;
@@ -383,6 +403,10 @@
           if (window.cuadro) cuadro("Obra abierta", nombre + " quedó en " + zona.codigo + ".");
           montarZona(codigo, anio);
         };
+        /* Si otra persona abre la obra, se muestra cuando no haya nada escrito sin guardar. */
+        if (window.autoActualizar) {
+          autoActualizar("zona", leerZona, (datos) => { if (datos.obra) montarZona(codigo, anio); }, { cuidaCampos: true });
+        }
         return;
       }
 
@@ -397,7 +421,8 @@
         (obra.fecha_fin_plan ? " → " + obra.fecha_fin_plan : "") +
         (obra.presupuesto ? " · presupuesto " + dinero(obra.presupuesto) : "");
       const desc = document.getElementById("obra-desc");
-      if (desc) desc.value = obra.notas || "";
+      let notasBase = obra.notas || "";
+      if (desc) desc.value = notasBase;
       const btnDesc = document.getElementById("btn-desc");
       if (btnDesc) {
         btnDesc.onclick = async () => {
@@ -409,14 +434,32 @@
             if (window.cuadro) cuadro("No se guardó", up.error.message);
             return;
           }
+          notasBase = notas;
           msg.textContent = "";
           if (window.cuadro) cuadro("Descripción guardada", "La nota de la obra quedó en la base.");
         };
       }
       const selEstado = document.getElementById("obra-estado");
       selEstado.innerHTML = opciones(ESTADO_OBRA, obra.estado);
-      document.getElementById("tabla-compras").querySelector("tbody").innerHTML =
-        compras.map(filaCompra).join("") || "<tr><td colspan='6'>Sin compras. La primera línea queda abajo.</td></tr>";
+      function pintarMovimientos(lista, listaHitos) {
+        document.getElementById("tabla-compras").querySelector("tbody").innerHTML =
+          lista.map(filaCompra).join("") || "<tr><td colspan='6'>Sin compras. La primera línea queda abajo.</td></tr>";
+        document.getElementById("tabla-hitos").querySelector("tbody").innerHTML =
+          listaHitos.map(filaHito).join("") || "<tr><td colspan='4'>Sin hitos. Un hito con inicio y fin entra a la carta Gantt.</td></tr>";
+        document.getElementById("compra-total").textContent = dinero(lista.reduce((a, c) => a + Number(c.total || 0), 0));
+        if (msg) {
+          const nc = lista.length === 1 ? "1 compra" : lista.length + " compras";
+          const nh = listaHitos.length === 1 ? "1 hito" : listaHitos.length + " hitos";
+          msg.textContent = "Año " + anio + " · " + (ESTADO_OBRA[obra.estado] || obra.estado) + " · " + nc + " · " + nh + ".";
+        }
+      }
+      function pintarProveedores(lista) {
+        const sel = document.getElementById("compra-prov");
+        const elegido = sel.value;
+        sel.innerHTML = `<option value="">Elige proveedor</option>` +
+          lista.map((p) => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
+        if (lista.some((p) => String(p.id) === elegido)) sel.value = elegido;
+      }
       document.getElementById("tabla-compras").onchange = async (ev) => {
         const sel = ev.target.closest(".estado-compra");
         if (!sel || sel.disabled) return;
@@ -451,13 +494,10 @@
         msg.textContent = "";
         if (window.cuadro) cuadro("Estado actualizado", texto);
       };
-      document.getElementById("tabla-hitos").querySelector("tbody").innerHTML =
-        hitos.map(filaHito).join("") || "<tr><td colspan='4'>Sin hitos. Un hito con inicio y fin entra a la carta Gantt.</td></tr>";
-      const total = compras.reduce((a, c) => a + Number(c.total || 0), 0);
-      document.getElementById("compra-total").textContent = dinero(total);
+      pintarMovimientos(compras, hitos);
       const selProv = document.getElementById("compra-prov");
-      selProv.innerHTML = `<option value="">Elige proveedor</option>` +
-        provs.map((p) => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
+      selProv.value = "";
+      pintarProveedores(provs);
       document.getElementById("hito-estado").innerHTML = opciones(ESTADO_HITO, "planificada");
       document.getElementById("hito-inicio").value = hoy();
       document.getElementById("hito-fin").value = hoy();
@@ -466,10 +506,22 @@
       document.getElementById("compra-nuevo").value = "";
       document.getElementById("compra-neto").value = "";
       document.getElementById("compra-cant").value = "1";
-      if (msg) {
-        const nc = compras.length === 1 ? "1 compra" : compras.length + " compras";
-        const nh = hitos.length === 1 ? "1 hito" : hitos.length + " hitos";
-        msg.textContent = "Año " + anio + " · " + (ESTADO_OBRA[obra.estado] || obra.estado) + " · " + nc + " · " + nh + ".";
+
+      /* Cambia las tablas y el estado, sin tocar los formularios ni una descripción a medio escribir. */
+      if (window.autoActualizar) {
+        autoActualizar("zona", leerZona, (datos) => {
+          if (!datos.obra || datos.obra.id !== obra.id) {
+            if (!hayCambiosSinGuardar()) montarZona(codigo, anio);
+            return;
+          }
+          obra.estado = datos.obra.estado;
+          selEstado.value = obra.estado;
+          pintarMovimientos(datos.compras, datos.hitos);
+          pintarProveedores(datos.provs);
+          const notas = datos.obra.notas || "";
+          if (desc && desc.value.trim() === notasBase.trim() && document.activeElement !== desc) desc.value = notas;
+          notasBase = notas;
+        });
       }
 
       selEstado.onchange = async () => {
@@ -593,9 +645,13 @@
     if (q) q.addEventListener("input", dibujar);
     try {
       if (msg) msg.textContent = "Cargando proveedores…";
-      filas = await proveedores();
-      dibujar();
-      if (msg) msg.textContent = filas.length + " proveedores en la base.";
+      const usar = (lista) => {
+        filas = lista;
+        dibujar();
+        if (msg) msg.textContent = filas.length + " proveedores en la base.";
+      };
+      usar(await proveedores());
+      if (window.autoActualizar) autoActualizar("proveedores", proveedores, usar);
     } catch (e) {
       if (msg) msg.textContent = e.message;
     }
@@ -635,22 +691,22 @@
     };
   }
 
-  async function pintarGantt(host) {
-    if (!host || typeof ganttHTML !== "function" || typeof GANTT_OBRAS === "undefined") return;
-    if (typeof cargarVisitasCarta === "function") {
-      try { await cargarVisitasCarta(); } catch (e) { /* la carta del plan igual se pinta */ }
-    }
-    try {
-      const hitos = await leer(
-        db().from("tarea")
-          .select("id, nombre, fecha_inicio, fecha_fin, estado, zona:zona_id(codigo)")
-          .eq("pilar", "RE")
-          .eq("tipo", "hito_obra")
-          .eq("mostrar_gantt", true)
-      );
+  function hitosGantt() {
+    return leer(
+      db().from("tarea")
+        .select("id, nombre, fecha_inicio, fecha_fin, estado, zona:zona_id(codigo)")
+        .eq("pilar", "RE")
+        .eq("tipo", "hito_obra")
+        .eq("mostrar_gantt", true)
+    );
+  }
+
+  function dibujarGantt(host, hitos) {
+      for (let i = GANTT_OBRAS.length - 1; i >= 0; i -= 1) {
+        if (String(GANTT_OBRAS[i].id).indexOf("hito-") === 0) GANTT_OBRAS.splice(i, 1);
+      }
       hitos.filter((h) => h.fecha_inicio && h.fecha_fin).forEach((h) => {
         const id = "hito-" + h.id;
-        if (GANTT_OBRAS.some((it) => it.id === id)) return;
         let estado = "Planificado";
         if (h.estado === "hecha") estado = "Hecho";
         else if (h.estado === "por_cerrar") estado = "Por cerrar";
@@ -667,8 +723,26 @@
           href: codigo ? "zona.html?z=" + encodeURIComponent(codigo) : "remodelaciones.html"
         });
       });
-    } catch (e) {}
     host.innerHTML = ganttHTML();
+  }
+
+  async function pintarGantt(host) {
+    if (!host || typeof ganttHTML !== "function" || typeof GANTT_OBRAS === "undefined") return;
+    if (typeof cargarVisitasCarta === "function") {
+      try { await cargarVisitasCarta(); } catch (e) { /* la carta del plan igual se pinta */ }
+    }
+    let hitos = [];
+    try { hitos = await hitosGantt(); } catch (e) { console.warn(e); }
+    dibujarGantt(host, hitos);
+    if (!window.autoActualizar) return;
+    autoActualizar("gantt", async () => {
+      await cargarCierres();
+      await cargarVisitasCarta();
+      return { hitos: await hitosGantt(), cierres: loadCierre(), visitas: window.VISITAS_CARTA };
+    }, (datos) => {
+      applyCierreToGantt();
+      dibujarGantt(host, datos.hitos);
+    });
   }
 
   window.RE = { montarHub, montarZona, montarProveedores, pintarGantt };

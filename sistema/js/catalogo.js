@@ -114,6 +114,7 @@ function catalogo(cfg) {
     main.innerHTML = '<p class="note">Cargando las fichas desde la base…</p>';
     window.cargarFichas(cfg.fuente).then((rows) => {
       cfg.rows = rows;
+      cfg.enBase = true;
       montarCatalogo(cfg);
     }).catch((err) => {
       console.error(err);
@@ -184,25 +185,47 @@ function montarCatalogo(cfg) {
   const modalTitle = main.querySelector("#modal-title");
   let stockLista = [];
 
+  function opcionesStock() {
+    return '<option value="">No descuenta stock</option>' + stockLista.map((it) =>
+      `<option value="${it.id}">${esc(it.nombre)} · hay ${window.textoCantidad ? window.textoCantidad(it.stock) : it.stock}</option>`).join("");
+  }
+
+  /* Cambia los números de la bodega sin perder el insumo elegido en la visita. */
+  function usarStock(lista) {
+    stockLista = lista;
+    const box = main.querySelector("#stock-box");
+    if (box) box.innerHTML = window.htmlStock(lista);
+    const sel = modalBody.querySelector("#v-ins");
+    if (!sel) return;
+    const elegido = sel.value;
+    sel.innerHTML = opcionesStock();
+    if (lista.some((it) => String(it.id) === elegido)) sel.value = elegido;
+  }
+
   async function refrescarStock() {
     const box = main.querySelector("#stock-box");
     if (!cfg.conStock || !box || !window.cargarStock) return;
     try {
-      stockLista = await window.cargarStock();
-      box.innerHTML = window.htmlStock(stockLista);
+      usarStock(await window.cargarStock());
     } catch (err) {
       box.innerHTML = '<p class="muted-mini">' + esc(err.message || "No se pudo leer el stock.") + "</p>";
     }
   }
 
-  if (f && filterKey) {
+  function llenarFiltro() {
+    if (!f || !filterKey) return;
+    const elegido = f.value;
+    f.length = 1;
     uniqueVals(cfg.rows, filterKey).forEach((v) => {
       const o = document.createElement("option");
       o.value = v;
       o.textContent = v;
       f.appendChild(o);
     });
+    f.value = elegido;
+    if (f.selectedIndex < 0) f.value = "";
   }
+  llenarFiltro();
 
   function labelOf(row) {
     return cfg.pickLabel ? cfg.pickLabel(row) : (row[nameKey] || "Ítem");
@@ -392,8 +415,7 @@ function montarCatalogo(cfg) {
         <div>
           <label for="v-ins">Descontar de bodega</label>
           <select id="v-ins">
-            <option value="">No descuenta stock</option>
-            ${(stockLista || []).map((it) => `<option value="${it.id}">${esc(it.nombre)} · hay ${window.textoCantidad ? window.textoCantidad(it.stock) : it.stock}</option>`).join("")}
+            ${opcionesStock()}
           </select>
         </div>
         <div>
@@ -404,6 +426,7 @@ function montarCatalogo(cfg) {
       <button class="btn btn-full btn-green" type="button" id="v-ok" style="margin-top:14px">Guardar visita</button>`;
     if (window.bindMontos) bindMontos(modalBody);
     modal.hidden = false;
+    if (cfg.conStock) refrescarStock();
 
     const itemSel = modalBody.querySelector("#v-item");
     const ficha = modalBody.querySelector("#v-ficha");
@@ -543,4 +566,24 @@ function montarCatalogo(cfg) {
   ord.addEventListener("change", paint);
   paint();
   if (cfg.conStock) refrescarStock();
+
+  if (!cfg.enBase || !window.autoActualizar) return;
+  autoActualizar("lista", () => window.cargarFichas(cfg.fuente, true), (rows) => {
+    if (!rows.length) return;
+    const antes = cfg.rows[selected];
+    cfg.rows = rows;
+    selected = antes && antes._bd ? rows.findIndex((r) => r._bd.id === antes._bd.id) : -1;
+    llenarFiltro();
+    paint();
+  });
+  if (cfg.conStock && window.cargarStock) {
+    autoActualizar("lista-stock", window.cargarStock, usarStock, {
+      segundos: 30,
+      conCuadro: true,
+      ocupado: () => {
+        const ok = modalBody.querySelector("#v-ok");
+        return !!(ok && ok.disabled);
+      }
+    });
+  }
 }

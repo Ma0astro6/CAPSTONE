@@ -174,7 +174,7 @@
         "Para salir de tu cuenta, presiona el menú **≡** y elige **Salir**."
       ],
       botones: ["← Regresar", "Ayuda", "≡", "Salir"],
-      advertencias: ["Guarda lo que estés escribiendo antes de regresar o salir.", "Si el administrador cambia tus permisos, los verás al volver a entrar."],
+      advertencias: ["Las listas, el stock y el calendario se actualizan solos: no hace falta apretar F5. Los cambios de otras personas pueden tardar cerca de un minuto. Si tienes un cuadro abierto o algo sin guardar, la pantalla puede esperar para no borrarlo.", "**Usuarios** y **Permisos** no muestran solos los cambios de otras personas. Para verlos, recarga la página.", "Guarda lo que estés escribiendo antes de regresar o salir.", "Si el administrador cambia tus permisos, los verás al volver a entrar."],
       errores: [
         ["No veo un módulo", "Puede que tu tipo de usuario no tenga acceso. Pregúntale al administrador."],
         ["Tu sesión venció. Sal y vuelve a entrar.", "La sesión dura hasta 12 horas. Presiona **Salir** y vuelve a entrar. Lo que no se guardó hay que escribirlo otra vez."],

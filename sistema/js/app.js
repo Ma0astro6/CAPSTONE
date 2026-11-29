@@ -1431,7 +1431,7 @@ function bindMenu() {
 }
 
 /* Centro de Ayuda: el estilo entra con la barra; el contenido se carga recién cuando se usa. */
-const AYUDA_VER = "3";
+const AYUDA_VER = "4";
 const AYUDA_BASE = (function () {
   const src = document.currentScript && document.currentScript.src;
   return src ? new URL("../", src).href : "../";
@@ -1527,6 +1527,111 @@ function hayCambiosSinGuardar() {
   return hay;
 }
 
+/* Datos al día sin apretar F5. autoActualizar(clave, leer, pintar, op):
+   - leer consulta la base sin tocar la pantalla; pintar recibe los datos y solo corre si cambiaron.
+   - Consulta después de guardar (también desde otra pestaña), al volver a la pestaña y cada op.segundos (60).
+     Tras 5 minutos sin uso, deja de consultar hasta que la persona vuelve.
+   - Espera si hay un cuadro abierto (salvo op.conCuadro) o si op.ocupado() devuelve true.
+   - op.cuidaCampos: pintar rehace campos, así que espera si hay algo escrito sin guardar. */
+const REFRESCO = { tareas: {}, cambios: 0, uso: Date.now(), reloj: null, canal: null };
+
+function pedirRefresco() {
+  REFRESCO.cambios += 1;
+  Object.values(REFRESCO.tareas).forEach((t) => { t.pendiente = true; });
+}
+
+function refrescoOcupado(t) {
+  const campo = document.activeElement;
+  if (document.hidden) return true;
+  /* Una lista recién abierta no se cambia mientras la persona elige. */
+  if (campo && campo.matches("select") && Date.now() - REFRESCO.uso < 10000) return true;
+  if (!t.op.conCuadro) {
+    if (sessionStorage.getItem("GUIA")) return true;
+    if (document.querySelector(".modal-bg:not([hidden]):not(#aviso-resultado)")) return true;
+  }
+  if (t.op.cuidaCampos) {
+    if (campo && campo.matches("input, textarea, select")) return true;
+    if (hayCambiosSinGuardar()) return true;
+  }
+  return !!(t.op.ocupado && t.op.ocupado());
+}
+
+async function refrescar(t) {
+  const cambios = REFRESCO.cambios;
+  t.corriendo = true;
+  t.pendiente = false;
+  t.ultima = Date.now();
+  try {
+    const datos = await t.leer();
+    /* Si mientras tanto se guardó algo o se abrió un cuadro, estos datos ya no sirven. */
+    if (REFRESCO.tareas[t.clave] !== t) return;
+    if (cambios !== REFRESCO.cambios || refrescoOcupado(t)) {
+      t.pendiente = true;
+      return;
+    }
+    const huella = JSON.stringify(datos);
+    if (huella !== t.huella) {
+      t.huella = huella;
+      t.pintar(datos);
+    }
+  } catch (err) {
+    /* Sin conexión quedan los datos que ya estaban y se prueba otra vez más tarde. */
+    console.warn(err);
+    if (/Tu sesión venció/.test(err.message || "")) {
+      REFRESCO.tareas = {};
+      cuadro("No se pudo actualizar", err.message);
+    }
+  } finally {
+    t.corriendo = false;
+  }
+}
+
+function revisarRefrescos() {
+  const ahora = Date.now();
+  const enUso = ahora - REFRESCO.uso < 5 * 60000;
+  Object.values(REFRESCO.tareas).forEach((t) => {
+    const toca = t.pendiente || (enUso && ahora - t.ultima >= t.segundos * 1000);
+    if (toca && !t.corriendo && !refrescoOcupado(t)) refrescar(t);
+  });
+}
+
+function autoActualizar(clave, leer, pintar, op) {
+  const opciones = op || {};
+  REFRESCO.tareas[clave] = {
+    clave, leer, pintar, op: opciones, segundos: opciones.segundos || 60,
+    ultima: Date.now(), pendiente: false, corriendo: false, huella: ""
+  };
+  if (REFRESCO.reloj) return;
+  REFRESCO.reloj = setInterval(revisarRefrescos, 1000);
+  ["pointerdown", "keydown", "wheel", "touchmove"].forEach((ev) =>
+    document.addEventListener(ev, () => { REFRESCO.uso = Date.now(); }, { passive: true, capture: true }));
+  const volver = () => {
+    if (document.hidden) return;
+    REFRESCO.uso = Date.now();
+    Object.values(REFRESCO.tareas).forEach((t) => {
+      if (Date.now() - t.ultima > 5000) t.pendiente = true;
+    });
+  };
+  document.addEventListener("visibilitychange", volver);
+  window.addEventListener("focus", volver);
+  window.addEventListener("pageshow", (ev) => { if (ev.persisted) pedirRefresco(); });
+  if (window.BroadcastChannel) {
+    REFRESCO.canal = new BroadcastChannel("elalmendro-datos");
+    REFRESCO.canal.onmessage = pedirRefresco;
+  }
+}
+
+window.addEventListener("datos-cambiaron", () => {
+  pedirRefresco();
+  if (REFRESCO.canal) REFRESCO.canal.postMessage("cambio");
+  else if (window.BroadcastChannel) {
+    const canal = new BroadcastChannel("elalmendro-datos");
+    canal.postMessage("cambio");
+    canal.close();
+  }
+});
+window.autoActualizar = autoActualizar;
+
 function mount(crumbs, opts) {
   const host = document.getElementById("shell");
   if (!host) return;
@@ -1554,6 +1659,20 @@ function mount(crumbs, opts) {
       .then(() => cargarVisitasCarta())
       .then(() => {
         renderAgenda();
+        autoActualizar("inicio", async () => {
+          await cargarCierres();
+          await cargarVisitasCarta();
+          return {
+            agenda: typeof cargarAgenda === "function" ? await cargarAgenda() : null,
+            cierres: loadCierre(),
+            visitas: window.VISITAS_CARTA,
+            pendientes: window.PENDIENTES_VISITA,
+            capacitaciones: window.PENDIENTES_PREV
+          };
+        }, (datos) => {
+          renderAgenda();
+          if (typeof pintarAvisosEnInicio === "function") pintarAvisosEnInicio(datos.agenda);
+        });
         if (typeof pintarAvisosEnInicio === "function") return pintarAvisosEnInicio();
       })
       .catch((err) => {

@@ -129,10 +129,11 @@
     return t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate());
   }
 
-  async function cargarGrupo(cfg) {
+  /* Al actualizar no se cargan los datos iniciales, aunque una lista llegue vacía. */
+  async function cargarGrupo(cfg, actualiza) {
     if (!window.cargarFichas || !window.db) throw new Error("No hay conexión a la base.");
     const listas = await Promise.all(cfg.fuentes.map(async ([fuente, tipo]) => {
-      const rows = await window.cargarFichas(fuente);
+      const rows = await window.cargarFichas(fuente, actualiza);
       return rows.map((row) => ({ fuente, tipo, row }));
     }));
     return listas.flat().sort((a, b) => nombreDe(a).localeCompare(nombreDe(b), "es"));
@@ -225,6 +226,15 @@
       $("empresa-lista").innerHTML = row.proveedor ? '<option value="' + esc(row.proveedor) + '"></option>' : "";
     }
 
+    /* Cambia los números de la bodega sin perder el insumo elegido. */
+    function pintarInsumos(stock) {
+      const elegido = $("insumo").value;
+      $("insumo").innerHTML = '<option value="">No descontar</option>' + stock.map((it) =>
+        '<option value="' + it.id + '">' + esc(it.nombre) + " · " + esc(window.textoCantidad(it.stock)) + " " + esc(it.unidad) + "</option>"
+      ).join("");
+      if (stock.some((it) => String(it.id) === elegido)) $("insumo").value = elegido;
+    }
+
     if ($("tipo")) $("tipo").addEventListener("change", pintarItems);
     $("item").addEventListener("change", pintarFicha);
 
@@ -295,6 +305,7 @@
       if ($("ins-cant")) $("ins-cant").value = "";
       msg.textContent = "";
       pintarItems();
+      if (insumoId) window.cargarStock().then(pintarInsumos).catch((err) => console.warn(err));
       avisoCreado(nombreDe(it), visita._stock || "");
       btn.disabled = false;
       btn.textContent = "Guardar mantención";
@@ -305,13 +316,27 @@
       $("carga").hidden = true;
       $("f").hidden = false;
       pintarItems();
+      const guardando = () => $("f").querySelector("button").disabled;
+      if (window.autoActualizar) {
+        autoActualizar("crear-fichas", () => cargarGrupo(cfg, true), (nuevos) => {
+          if (!nuevos.length) return;
+          const antes = items[$("item").value];
+          items = nuevos;
+          pintarItems();
+          const i = antes ? items.findIndex((it) => it.fuente === antes.fuente && it.row._bd.id === antes.row._bd.id) : -1;
+          if (i >= 0) {
+            $("item").value = String(i);
+            pintarFicha();
+          }
+        }, { ocupado: guardando });
+      }
       if (window.cargarStock && $("insumo")) {
         try {
-          const stock = await window.cargarStock();
-          $("insumo").innerHTML = '<option value="">No descontar</option>' + stock.map((it) =>
-            '<option value="' + it.id + '">' + esc(it.nombre) + " · " + it.stock + " " + esc(it.unidad) + "</option>"
-          ).join("");
+          pintarInsumos(await window.cargarStock());
         } catch (e) { /* sin bodega el formulario igual guarda la visita */ }
+        if (window.autoActualizar) {
+          autoActualizar("crear-stock", window.cargarStock, pintarInsumos, { segundos: 30, ocupado: guardando });
+        }
       }
     }).catch((err) => {
       $("carga").textContent = err.message || "No se pudo cargar la lista.";
@@ -413,6 +438,13 @@
       $("estado").hidden = true;
       $("busqueda").hidden = false;
       pintar();
+      if (window.autoActualizar) {
+        autoActualizar("buscar", () => cargarGrupo(cfg, true), (nuevos) => {
+          if (!nuevos.length) return;
+          items = nuevos;
+          pintar();
+        });
+      }
     }).catch((err) => {
       $("estado").textContent = err.message || "No se pudo cargar la lista.";
     });

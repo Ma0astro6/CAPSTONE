@@ -65,9 +65,9 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/config.js"></script>
-  <script src="../js/supabase-client.js?v=1"></script>
+  <script src="../js/supabase-client.js?v=2"></script>
   <script src="../js/stock.js?v=2"></script>
-  <script src="../js/app.js?v=63"></script>
+  <script src="../js/app.js?v=64"></script>
   <script>
     mount([{label:"Inicio", href:"inicio.html"},{label:"Remodelaciones", href:"remodelaciones.html"},{label:"Bodega insumos", href:"bodega-insumos.html"}]);
 
@@ -234,7 +234,12 @@
       btn.disabled = false;
     });
 
-    cargar().catch((err) => {
+    cargar().then(() => {
+      autoActualizar("bodega", window.cargarStock, (lista) => {
+        items = lista;
+        pintar();
+      }, { segundos: 30 });
+    }).catch((err) => {
       estado.textContent = err.message || "No se pudo cargar la bodega.";
     });
   </script>

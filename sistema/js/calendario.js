@@ -297,13 +297,13 @@
     modal.hidden = false;
   }
 
-  async function pintarAvisosEnInicio() {
+  async function pintarAvisosEnInicio(filas) {
     const host = document.getElementById("agenda-host");
     if (!host || !window.db) return;
     const quiereAviso = sessionStorage.getItem("AVISO_ENTRADA") === "1";
     const token = ++avisoToken;
     try {
-      const items = expandir(await cargarAgenda()).filter((it) => puedeGrupo(it.grupo));
+      const items = expandir(filas || await cargarAgenda()).filter((it) => puedeGrupo(it.grupo));
       if (token !== avisoToken) return;
       const hoy = hoyISO();
       limpiarSemana(host);
@@ -528,19 +528,27 @@
       pintar();
     };
 
-    cargarAgenda().then((rows) => {
+    function usarAgenda(rows) {
+      const elegido = $("cal-item").value;
       activos = rows;
       items = expandir(rows);
+      pintarSelect();
+      if (activos.some((a) => String(a.id) === elegido)) $("cal-item").value = elegido;
+      pintar();
+    }
+
+    cargarAgenda().then((rows) => {
       $("cal-estado").hidden = true;
       $("cal-board").hidden = false;
       $("cal-programar").hidden = false;
-      pintarSelect();
-      pintar();
+      usarAgenda(rows);
+      if (window.autoActualizar) autoActualizar("calendario", cargarAgenda, usarAgenda);
     }).catch((err) => {
       $("cal-estado").textContent = err.message || "No se pudo cargar el calendario.";
     });
   }
 
+  window.cargarAgenda = cargarAgenda;
   window.pintarAvisosEnInicio = pintarAvisosEnInicio;
   window.montarCalendario = montarCalendario;
 })();

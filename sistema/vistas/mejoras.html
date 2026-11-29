@@ -162,8 +162,8 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/config.js"></script>
-  <script src="../js/supabase-client.js?v=1"></script>
-  <script src="../js/app.js?v=63"></script>
+  <script src="../js/supabase-client.js?v=2"></script>
+  <script src="../js/app.js?v=64"></script>
   <script>
     mount([{label:"Inicio", href:"inicio.html"},{label:"Mejoras", href:"mejoras.html"}], { agenda: false });
 
@@ -208,24 +208,34 @@
         </tr>`).join("") || "<tr><td colspan='6'>Aún no hay ideas.</td></tr>";
     }
 
+    async function leerIdeas() {
+      const { data, error } = await db
+        .from("idea_mejora")
+        .select("id, titulo, area, proponente, estado, pasa_a, notas, fecha, monto_aprox")
+        .order("id", { ascending: false });
+      if (error) throw new Error(error.message);
+      return data || [];
+    }
+
     async function cargar() {
       if (!window.db) {
         msg.textContent = "No hay conexión a la base.";
         return;
       }
       msg.textContent = "Cargando ideas desde la base…";
-      const { data, error } = await db
-        .from("idea_mejora")
-        .select("id, titulo, area, proponente, estado, pasa_a, notas, fecha, monto_aprox")
-        .order("id", { ascending: false });
-      if (error) {
-        msg.textContent = "Error al leer: " + error.message;
-        console.error(error);
+      try {
+        ideas = await leerIdeas();
+      } catch (err) {
+        msg.textContent = "Error al leer: " + err.message;
+        console.error(err);
         return;
       }
-      ideas = data || [];
       pintar();
       msg.textContent = ideas.length + " ideas en esta lista.";
+      autoActualizar("ideas", leerIdeas, (lista) => {
+        ideas = lista;
+        pintar();
+      });
     }
 
     function limpiar() {
