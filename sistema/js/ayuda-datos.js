@@ -118,6 +118,7 @@
       titulo: c.titulo,
       descripcion: c.descripcion,
       objetivo: c.objetivo,
+      lectura: true,
       palabras: ["buscar", "consultar", "ver", "historial", "última", "visitas"].concat(c.palabras),
       permisos: [c.permiso],
       ruta: c.ruta,
@@ -143,6 +144,29 @@
     };
   }
 
+  /* Altas: ítems nuevos en las listas de equipos, predio, habitaciones y reactivas. */
+  function alta(c) {
+    return {
+      id: c.id, categoria: c.categoria, icono: "mas", titulo: c.titulo, descripcion: c.descripcion,
+      objetivo: "Agrega a la lista un ítem que todavía no está, para poder registrarle visitas.",
+      palabras: ["nuevo", "agregar", "alta", "crear", "ítem", "lista"].concat(c.palabras),
+      permisos: [c.permiso], ruta: c.ruta, accion: c.accion, accesos: c.accesos,
+      requisitos: ["Buscarlo primero en la lista: si ya está, no lo agregues otra vez."],
+      pasos: [
+        c.entrada,
+        "Presiona **+ Nuevo**, arriba a la derecha de la lista.",
+        "Completa los datos. Es obligatorio **" + c.obligatorio + "**.",
+        "Revisa y presiona **Agregar a la lista**."
+      ],
+      campos: c.campos,
+      botones: ["+ Nuevo", "Agregar a la lista"],
+      advertencias: ["Un ítem no se puede eliminar desde el sistema. Revisa el nombre y la zona antes de agregarlo.", "No puede haber dos ítems con el mismo nombre en la misma zona."],
+      errores: [["Completa los campos marcados con *.", "Escribe al menos " + c.obligatorio + "."], ["Ya hay un ítem con ese nombre en esa zona.", "Búscalo en la lista: probablemente ya existe."], SIN_CONEXION],
+      resultado: "Aparece **Ítem agregado** y el ítem queda en la lista. Ya puedes registrarle visitas, aquí o desde **Crear**.",
+      relacionados: c.relacionados
+    };
+  }
+
   const PASOS_VISITA_LISTA = "En **+ Agregar visita**, elige el **Ítem ***; completa **Fecha ***, **Tipo de trabajo *** y **Trabajo realizado ***; escribe **Quién lo hizo**, **Empresa / proveedor** o ambos; revisa **Estado** y presiona **Guardar visita**.";
   const AVISOS_FICHA = [
     "**Modificar** corrige los datos de la ficha. No registra una visita ni cambia el historial.",
@@ -164,7 +188,7 @@
   const TUTORIALES = [
     /* ---------- Primeros pasos ---------- */
     {
-      id: "conocer-inicio",
+      id: "conocer-inicio", lectura: true,
       video: { orden: 1, titulo: "Conoce el sistema", dura: "0:52" }, categoria: "inicio", titulo: "¿Cómo me muevo por el sistema?",
       descripcion: "Conoce el inicio, vuelve a la pantalla anterior y sal de tu cuenta.",
       objetivo: "Aprende qué hay en la pantalla de inicio y cómo entrar, volver y salir.",
@@ -195,7 +219,7 @@
       ]
     },
     {
-      id: "leer-proximos", categoria: "inicio", icono: "calendario", titulo: "¿Cómo veo lo que viene en los próximos días?",
+      id: "leer-proximos", lectura: true, categoria: "inicio", icono: "calendario", titulo: "¿Cómo veo lo que viene en los próximos días?",
       descripcion: "Lee «Próximos 7 días» y «Se acerca» en el inicio.",
       objetivo: "Revisa desde el inicio qué toca esta semana y qué está atrasado o cerca.",
       palabras: ["próximos", "semana", "se acerca", "pendiente", "atrasada", "hoy", "mañana", "aviso", "consultar"],
@@ -472,7 +496,7 @@
 
     /* ---------- Calendario ---------- */
     {
-      id: "consultar-calendario", categoria: "calendario", icono: "buscar", titulo: "¿Cómo consulto el calendario?",
+      id: "consultar-calendario", lectura: true, categoria: "calendario", icono: "buscar", titulo: "¿Cómo consulto el calendario?",
       descripcion: "Cambia de mes, filtra y abre el detalle de una tarea.",
       objetivo: "Revisa las mantenciones y tareas programadas de cada mes.",
       palabras: ["calendario", "consultar", "ver", "mes", "fecha", "filtrar", "próxima visita", "pendiente"],
@@ -684,12 +708,12 @@
         "En **Papeles**, elige uno o más archivos.",
         "Si subes uno solo, puedes ponerle otro nombre.",
         "Presiona **Subir papel**.",
-        "Para abrir un papel, presiona su nombre. Se abre en otra pestaña.",
+        "Para abrir un papel, presiona su nombre. Se abre en otra pestaña con un enlace que dura 2 minutos.",
         "Para quitarlo, presiona **Quitar** y luego **Sí, quitar**."
       ],
       campos: [["Nombre, si subes uno solo", "Opcional. Si subes varios, cada uno conserva su nombre."], ["Archivo", "Obligatorio. Puedes elegir varios."]],
       botones: ["Subir papel", "Quitar", "Sí, quitar"],
-      advertencias: ["Pueden tener datos personales. No compartas sus enlaces.", "Al quitar un papel, también se borra el archivo. No se puede recuperar desde el sistema."],
+      advertencias: ["Pueden tener datos personales. Los papeles no tienen un enlace público: cada vez que presionas el nombre se crea uno que dura 2 minutos.", "Al quitar un papel, también se borra el archivo. No se puede recuperar desde el sistema."],
       errores: [
         ["Elige un archivo.", "Selecciona al menos un archivo."],
         ["El aviso dice que un archivo pasa de 8 MB", "No se subió ninguno. Reduce el tamaño de ese archivo y vuelve a intentarlo."],
@@ -715,10 +739,10 @@
       ],
       campos: [["Idea *", "Obligatoria. Escribe una frase corta y clara."], ["Área *", "Obras, Jardín o Equipos."], ["Quién la propone *", "Obligatorio. Una persona o un equipo."], ["Estado", "Idea, En estudio o Urgente."], ["Pasa a", "El próximo paso sugerido. Solo es una referencia."], ["Valor aproximado (CLP)", "Opcional. Los puntos de miles se agregan solos."], ["Nota (opcional)", "Por qué importa o qué falta cotizar."]],
       botones: ["Agregar idea"],
-      advertencias: ["**Pasa a** no mueve la idea a un plan ni crea una tarea.", "Las ideas no se pueden editar ni eliminar después de guardarlas."],
+      advertencias: ["**Pasa a** es solo una referencia. Para planificar la idea, usa **Al plan** o **A proyecto** en su fila.", "Puedes corregirla con **Editar**. Las ideas no se eliminan: si ya no sirve, cambia su estado a **Descartada**."],
       errores: [["Faltan la idea o quién la propone.", "Completa los dos campos y vuelve a intentarlo."], ["El valor aproximado tiene que ser un número.", "Escribe solo números o deja el campo vacío."], SIN_CONEXION],
       resultado: "Aparece **Idea guardada**, y la idea queda primera en la lista.",
-      relacionados: ["consultar-mejoras"],
+      relacionados: ["idea-al-plan", "consultar-mejoras"],
       guia: [
         { p: "mejoras.html", sel: "#i-titulo", t: "Escribe la idea", x: "Usa una frase corta y clara. Es obligatoria." },
         { p: "mejoras.html", sel: "#i-area", t: "Elige el área", x: "Puede ser Obras, Jardín o Equipos." },
@@ -730,21 +754,23 @@
       ]
     },
     {
-      id: "consultar-mejoras", categoria: "mejoras", icono: "buscar", titulo: "¿Cómo consulto las ideas y los planes?",
+      id: "consultar-mejoras", lectura: true, categoria: "mejoras", icono: "buscar", titulo: "¿Cómo consulto las ideas y los planes?",
       descripcion: "Revisa las ideas, los planes anuales y los proyectos.",
       objetivo: "Encuentra la información que muestra la pantalla Mejoras.",
       palabras: ["consultar", "ver", "idea", "mejora", "plan anual", "proyecto", "valorizado", "carpeta"],
       permisos: ["me"], ruta: "mejoras.html", accion: "Ir a Mejoras",
-      pasos: ["En **Inicio**, entra a **Mejoras**.", "Revisa las ideas guardadas en **Por hacer (ideas)**.", "Más abajo están los planes anuales y los **Proyectos valorizados**."],
-      advertencias: ["Los planes, los proyectos y los montos de **Carpeta valorizada** y **Plan anual** son fijos. Son solo de lectura y no cambian al agregar una idea.", "**Ideas sin valorizar** sí se actualiza con las ideas guardadas."],
+      pasos: ["En **Inicio**, entra a **Mejoras**.", "Arriba están los totales: **Carpeta valorizada**, **Plan anual** del año elegido e **Ideas sin valorizar**.", "Revisa las ideas en **Por hacer (ideas)**.", "En **Plan anual**, elige el año con los botones. Más abajo están los **Proyectos valorizados**.", "Para llevarte todo a Excel, presiona **Descargar Excel**."],
+      campos: [["Carpeta valorizada", "Suma de los proyectos marcados como «Carpeta jefes»."], ["Plan anual", "Suma del costo estimado de las tareas del plan de ese año, sin las canceladas."], ["Ideas sin valorizar", "Ideas sin valor aproximado, sin contar las descartadas."]],
+      botones: ["Descargar Excel"],
+      advertencias: ["Los totales se calculan con los datos guardados: cambian al editar una idea, el plan o un proyecto."],
       errores: [["Error al leer", "Revisa la conexión y recarga la pantalla."]],
-      resultado: "Puedes revisar las ideas guardadas y la información fija de la pantalla.",
-      relacionados: ["registrar-idea", "leer-gantt"]
+      resultado: "Ves las ideas, el plan del año y los proyectos, con sus totales.",
+      relacionados: ["registrar-idea", "idea-al-plan", "plan-anual", "proyectos"]
     },
 
     /* ---------- Remodelaciones ---------- */
     {
-      id: "leer-mapa", categoria: "remodelaciones", icono: "buscar", titulo: "¿Cómo leo el mapa de Remodelaciones?",
+      id: "leer-mapa", lectura: true, categoria: "remodelaciones", icono: "buscar", titulo: "¿Cómo leo el mapa de Remodelaciones?",
       descripcion: "Elige el año, reconoce los colores y busca una zona.",
       objetivo: "Revisa qué zonas tuvieron obras en cada año y cuáles siguen abiertas.",
       palabras: ["mapa", "zona", "colores", "año", "obra", "remodelación", "consultar", "habitación", "gasto", "piso"],
@@ -816,16 +842,16 @@
       relacionados: ["proveedores", "reponer-stock", "obra-estado"]
     },
     {
-      id: "obra-hitos", categoria: "remodelaciones", icono: "barras", titulo: "¿Cómo agrego un hito a una obra?",
+      id: "obra-hitos", categoria: "remodelaciones", icono: "barras", titulo: "¿Cómo agrego o corrijo un hito?",
       descripcion: "Agrega una etapa con su inicio y su fin.",
       objetivo: "Agrega un hito a la obra para que aparezca en la Carta Gantt.",
-      palabras: ["hito", "etapa", "agregar", "obra", "fecha", "gantt", "carta"],
+      palabras: ["hito", "etapa", "agregar", "obra", "fecha", "gantt", "carta", "editar", "corregir"],
       permisos: ["re"], ruta: "remodelaciones.html", accion: "Ir a Remodelaciones",
       requisitos: ["La zona debe tener una obra en el año elegido."],
-      pasos: [ABRIR_ZONA, "Baja hasta **Nuevo hito** y completa **Nombre**, **Estado**, **Inicio** y **Fin**.", "Revisa las fechas y presiona **Agregar hito**."],
+      pasos: [ABRIR_ZONA, "Baja hasta **Nuevo hito** y completa **Nombre**, **Estado**, **Inicio** y **Fin**.", "Revisa las fechas y presiona **Agregar hito**.", "Para corregir un hito, presiona **Editar** en su fila, cambia lo necesario y presiona **Guardar cambios**."],
       campos: [["Nombre", "Obligatorio. Por ejemplo, Pintura."], ["Estado", "Planificado, En curso, Por cerrar o Hecho."], ["Inicio y Fin", "Obligatorios. El fin no puede ser anterior al inicio."]],
-      botones: ["Agregar hito"],
-      advertencias: ["Los hitos no se pueden editar ni eliminar, y su estado tampoco se puede cambiar después. Revísalos antes de guardar."],
+      botones: ["Agregar hito", "Editar", "Guardar cambios"],
+      advertencias: ["Los hitos no se eliminan. Si uno ya no aplica, corrige sus fechas o su estado con **Editar**."],
       errores: [["El hito necesita nombre, inicio y fin.", "Completa los tres datos."], ["El fin del hito queda antes del inicio.", "Corrige una de las fechas."], SIN_CONEXION],
       resultado: "Aparece **Hito guardado**, y el hito queda en la lista de la obra. Quien tenga acceso también lo verá en la pantalla Carta Gantt.",
       relacionados: ["leer-gantt", "obra-estado"]
@@ -851,20 +877,21 @@
       relacionados: ["obra-compras", "obra-hitos", "leer-mapa"]
     },
     {
-      id: "proveedores", categoria: "remodelaciones", icono: "persona", titulo: "¿Cómo busco o agrego un proveedor?",
+      id: "proveedores", categoria: "remodelaciones", icono: "persona", titulo: "¿Cómo busco, agrego o corrijo un proveedor?",
       descripcion: "Consulta la lista o agrega un proveedor nuevo.",
       objetivo: "Encuentra los datos de un proveedor o agrégalo para usarlo en las compras.",
-      palabras: ["proveedor", "buscar", "agregar", "contacto", "rubro", "empresa", "consultar"],
+      palabras: ["proveedor", "buscar", "agregar", "contacto", "rubro", "empresa", "consultar", "editar", "corregir", "teléfono"],
       permisos: ["proveedores"], ruta: "proveedores.html", accion: "Ir a Proveedores",
       pasos: [
         "En **Remodelaciones**, entra a **Proveedores**.",
         "Escribe en **Nombre o rubro** para buscar. Revisa la lista antes de agregar uno nuevo.",
         "Para agregarlo, completa al menos **Nombre** en **Nuevo proveedor**.",
-        "Revisa los datos y presiona **Guardar proveedor**."
+        "Revisa los datos y presiona **Guardar proveedor**.",
+        "Para corregir uno, presiona **Editar** en su fila y luego **Guardar cambios**."
       ],
       campos: [["Nombre", "Obligatorio."], ["Rubro", "Opcional. Por ejemplo, Pinturas."], ["Contacto", "Opcional. Una persona, un teléfono o un correo."], ["Lo que se compra", "Opcional."], ["Plazo típico", "Opcional. Por ejemplo, Mismo día."]],
-      botones: ["Guardar proveedor"],
-      advertencias: ["Los proveedores no se pueden editar ni eliminar desde el sistema. Revisa los datos antes de guardar."],
+      botones: ["Guardar proveedor", "Editar", "Guardar cambios"],
+      advertencias: ["Los proveedores no se eliminan desde el sistema. Al cambiar el nombre, las compras anteriores muestran el nombre nuevo."],
       errores: [["Falta el nombre.", "Escribe el nombre del proveedor."], ["El aviso dice que el nombre está duplicado", "Borra el filtro y busca ese proveedor en la lista. Si no aparece, avisa al administrador."], ["Sin proveedores con ese filtro.", "Borra el texto o prueba con otra palabra."]],
       resultado: "Encuentras el proveedor o aparece **Proveedor guardado**.",
       relacionados: ["obra-compras"]
@@ -872,7 +899,7 @@
 
     /* ---------- Bodega ---------- */
     {
-      id: "consultar-stock", categoria: "bodega", icono: "buscar", titulo: "¿Cómo reviso el stock?",
+      id: "consultar-stock", lectura: true, categoria: "bodega", icono: "buscar", titulo: "¿Cómo reviso el stock?",
       descripcion: "Busca un insumo y revisa cuánto queda.",
       objetivo: "Revisa cuánto queda de cada insumo y cuáles hay que comprar.",
       palabras: ["stock", "bodega", "insumo", "consultar", "buscar", "mínimo", "comprar", "inventario", "pilas"],
@@ -915,7 +942,7 @@
       permisos: ["bodega"], ruta: "bodega-insumos.html", accion: "Ir a Bodega",
       requisitos: ["Haber contado todas las unidades que hay."],
       pasos: [ENTRADA_BODEGA, "Presiona **Corregir** y elige el **Insumo**.", "En **Quedó en**, escribe el total que contaste. **No lo dejes vacío.**", "Revisa el insumo y el número, y presiona **Guardar conteo**."],
-      campos: [["Insumo", "El que contaste."], ["Quedó en", "El total. **Si queda vacío, se toma como cero.**"], ["Mínimo", "Solo se muestra. No se puede cambiar."]],
+      campos: [["Insumo", "El que contaste."], ["Quedó en", "El total. **Si queda vacío, se toma como cero.**"], ["Mínimo", "Solo se muestra. Se cambia con **Editar** en la lista."]],
       botones: ["Corregir", "Guardar conteo"],
       advertencias: ["El sistema calcula la diferencia y agrega un movimiento. No borra los anteriores.", "Si solo quieres sumar lo que llegó, usa **Reponer**."],
       errores: [["El stock no puede quedar negativo.", "Escribe cero o un número mayor."], SIN_CONEXION],
@@ -930,17 +957,17 @@
       permisos: ["bodega"], ruta: "bodega-insumos.html", accion: "Ir a Bodega",
       requisitos: ["Buscar el insumo para confirmar que no esté en la lista."],
       pasos: [ENTRADA_BODEGA, "Presiona **Insumo nuevo**.", "Completa **Nombre ***. Si quieres, agrega **Uso**.", "Revisa **Stock inicial** y **Mínimo**. Los dos vienen en cero.", "Presiona **Agregar insumo**."],
-      campos: [["Nombre *", "Obligatorio."], ["Uso", "Opcional. Para qué se usa."], ["Stock inicial", "Cuántas unidades hay ahora."], ["Mínimo", "Con esta cantidad o menos, se muestra **En mínimo**. Revísalo bien: después no se puede cambiar desde la pantalla."]],
+      campos: [["Nombre *", "Obligatorio."], ["Uso", "Opcional. Para qué se usa."], ["Stock inicial", "Cuántas unidades hay ahora."], ["Mínimo", "Con esta cantidad o menos, se muestra **En mínimo**. Si te equivocas, corrígelo con **Editar**."]],
       botones: ["Insumo nuevo", "Agregar insumo"],
-      advertencias: ["Los insumos no se pueden eliminar, y su nombre, uso y mínimo no se pueden editar.", "No agregues ropa de cama ni amenities. Esta bodega es solo para insumos de obras y mantención."],
+      advertencias: ["Los insumos no se pueden eliminar. Su nombre, uso, unidad y mínimo se corrigen con **Editar**.", "No agregues ropa de cama ni amenities. Esta bodega es solo para insumos de obras y mantención."],
       errores: [["Falta el nombre del insumo.", "Escribe un nombre."], ["Aparece un error al agregarlo", "Recarga la pantalla y búscalo antes de intentarlo otra vez. Si ya está, revisa su stock."]],
       resultado: "Aparece **Insumo creado**, y el insumo queda en la lista.",
-      relacionados: ["reponer-stock", "corregir-stock", "consultar-stock"]
+      relacionados: ["editar-insumo", "reponer-stock", "corregir-stock"]
     },
 
     /* ---------- Carta Gantt ---------- */
     {
-      id: "leer-gantt", categoria: "gantt", titulo: "¿Cómo leo la Carta Gantt?",
+      id: "leer-gantt", lectura: true, categoria: "gantt", titulo: "¿Cómo leo la Carta Gantt?",
       descripcion: "Revisa los trabajos del año y abre su detalle.",
       objetivo: "Revisa cuándo empieza y termina cada trabajo del año.",
       palabras: ["gantt", "carta", "año", "barras", "consultar", "ver", "trabajos", "fechas", "cronograma"],
@@ -953,7 +980,7 @@
         "Presiona un trabajo para ver el detalle."
       ],
       botones: ["Mantención general", "Mejoras", "Remodelaciones", "Cerrar"],
-      advertencias: ["Desde aquí no se pueden mover ni editar las barras.", "La carta mezcla tareas fijas del plan del hotel con visitas guardadas. Los hitos de las obras se cargan en la pantalla **Carta Gantt**.", "Muestra todas las visitas abiertas de este año y hasta 20 terminadas recientes."],
+      advertencias: ["Desde aquí no se pueden mover ni editar las barras. Las del plan de Mejoras se corrigen en **Mejoras**, y los hitos, en su obra.", "La carta reúne el plan del hotel y de Mejoras, que están en la base, y las visitas guardadas. Los hitos de las obras se cargan en la pantalla **Carta Gantt**.", "Muestra todas las visitas abiertas de este año y hasta 20 terminadas recientes."],
       errores: [["Nada en este grupo.", "Ese grupo no tiene trabajos para mostrar. Abre otro."]],
       resultado: "Sabes cuándo se hace cada trabajo y puedes abrir su detalle.",
       relacionados: ["cierre-dia", "consultar-calendario", "obra-hitos"]
@@ -1041,10 +1068,11 @@
         MENU_PERMISOS,
         "En **Módulos**, marca las secciones que podrá abrir.",
         "En **Pantallas**, elige **Mantención general** o **Remodelaciones** y marca sus pantallas.",
+        "En **Módulos**, la columna **Puede guardar** decide si ese tipo registra datos. Sin marcar, solo consulta.",
         "Para guardar los cambios de ese tipo, presiona **Guardar** en la fila. **Guardar cambios** guarda todos los tipos que aparecen en la tabla.",
         "Pide a las personas de ese tipo que salgan y vuelvan a entrar."
       ],
-      campos: [["Filtrar por nombre, usuario o tipo", "Acorta la tabla. **Guardar cambios** solo guarda los tipos que se ven."], ["Casillas", "Marcada permite abrir; sin marcar, bloquea. Se aplica a todo el tipo."]],
+      campos: [["Filtrar por nombre, usuario o tipo", "Acorta la tabla. **Guardar cambios** solo guarda los tipos que se ven."], ["Casillas", "Marcada permite abrir; sin marcar, bloquea. Se aplica a todo el tipo."], ["Puede guardar", "Sin marcar, ese tipo ve la información, pero no puede registrar, cambiar ni quitar nada: la base lo rechaza."]],
       botones: ["Módulos", "Pantallas", "Guardar", "Guardar cambios"],
       advertencias: [
         "**El cambio afecta a todas las personas del mismo tipo**, no solo a la persona de la fila. También puede cambiar tus propios accesos.",
@@ -1081,6 +1109,154 @@
       errores: [["Una opción no aparece", "Revisa que su módulo y su pantalla estén permitidos."], ["La persona no ve el cambio", "Pídele que salga y vuelva a entrar."]],
       resultado: "Aparece **Inicio guardado**. El cambio se ve al volver a entrar.",
       relacionados: ["permisos", "conocer-inicio"]
+    },
+    alta({
+      id: "alta-equipo", categoria: "equipos", permiso: "equipos", ruta: "maquinas.html", accion: "Abrir las listas de equipos",
+      accesos: [["Abrir Máquinas", "maquinas.html"], ["Abrir Radiadores", "radiadores.html"], ["Abrir Refrigeradores", "refrigeradores.html"]],
+      titulo: "¿Cómo agrego un equipo nuevo?", descripcion: "Suma una máquina, un radiador o un refrigerador a la lista.",
+      palabras: ["equipo", "máquina", "radiador", "refrigerador", "caldera"],
+      entrada: "Abre Máquinas, Radiadores o Refrigeradores con los botones de este tutorial.",
+      obligatorio: "Equipo (en Radiadores, Zona)",
+      campos: [["Equipo o Zona *", "El nombre del equipo. En Radiadores, la zona."], ["Ubicación", "Dónde está."], ["Proveedor", "La empresa que lo mantiene."]],
+      relacionados: ["crear-equipo", "corregir-equipo", "buscar-equipo"]
+    }),
+    alta({
+      id: "alta-predio", categoria: "predio", permiso: "predio", ruta: "fosas.html", accion: "Abrir las listas del predio",
+      accesos: [["Abrir Fosas y agua", "fosas.html"], ["Abrir Bodegas", "bodegas.html"], ["Abrir Jardinería", "jardin.html"]],
+      titulo: "¿Cómo agrego un punto del predio nuevo?", descripcion: "Suma una fosa, una bodega o una faena de jardín.",
+      palabras: ["predio", "fosa", "grasera", "bodega", "jardín", "faena"],
+      entrada: "Abre Fosas y agua, Bodegas o Jardinería con los botones de este tutorial.",
+      obligatorio: "Punto, Bodega o Faena, según la lista",
+      campos: [["Fosas y agua", "Punto *, Tipo y Ubicación."], ["Bodegas", "Código, Bodega * y Ubicación."], ["Jardinería", "Sector, Prioridad, Faena * y Temporada."]],
+      relacionados: ["crear-predio", "corregir-predio", "buscar-predio"]
+    }),
+    alta({
+      id: "alta-habitacion", categoria: "habitaciones", permiso: "habitaciones", ruta: "banos.html", accion: "Abrir las listas de habitaciones",
+      accesos: [["Abrir Baños", "banos.html"], ["Abrir Televisores", "tvs.html"], ["Abrir Pilas", "pilas.html"], ["Abrir Puertas", "puertas.html"]],
+      titulo: "¿Cómo agrego un baño, televisor, pilas o puerta?", descripcion: "Suma un recinto nuevo a la lista de habitaciones.",
+      palabras: ["habitación", "pieza", "baño", "televisor", "pilas", "puerta", "recinto"],
+      entrada: "Abre Baños, Televisores, Pilas o Puertas con los botones de este tutorial.",
+      obligatorio: "Recinto, Zona o Puerta, según la lista",
+      campos: [["Baños", "Recinto *, Lavamanos, Tina / ducha y Porta rollo."], ["Televisores", "Zona *, Marca, Pulgadas y controles."], ["Pilas", "Zona *, Pila TV y Pila deco."], ["Puertas", "Puerta * y Ubicación."]],
+      relacionados: ["crear-habitacion", "corregir-habitacion", "buscar-habitacion"]
+    }),
+    alta({
+      id: "alta-reactiva", categoria: "reactivas", permiso: "reactivas", ruta: "reactivas.html", accion: "Ir a Reactivas",
+      titulo: "¿Cómo agrego una reactiva nueva?", descripcion: "Suma un aviso nuevo, por ejemplo algo que se rompió en una habitación.",
+      palabras: ["reactiva", "aviso", "emergencia", "urgente", "roto", "recepción", "huésped"],
+      entrada: "Entra a **Mantención general** y presiona **Reactivas**.",
+      obligatorio: "Qué se rompió",
+      campos: [["Qué se rompió *", "Por ejemplo, Tapa de baño."], ["Zona", "Dónde, por ejemplo Habitación 107."], ["Repuesto anotado", "Texto libre. No cambia el stock."], ["Costo", "Opcional."]],
+      relacionados: ["visita-reactiva", "consultar-stock"]
+    }),
+    {
+      id: "idea-al-plan", categoria: "mejoras", icono: "editar", titulo: "¿Cómo paso una idea al plan o a un proyecto?",
+      descripcion: "Corrige una idea o llévala al plan anual o a un proyecto.",
+      objetivo: "Convierte una idea aprobada en una tarea del plan anual o en un proyecto valorizado.",
+      palabras: ["idea", "plan", "proyecto", "pasar", "aprobar", "editar", "corregir", "valorizar", "gantt"],
+      permisos: ["me"], ruta: "mejoras.html", accion: "Ir a Mejoras",
+      pasos: [
+        "En **Inicio**, entra a **Mejoras** y busca la idea en **Por hacer (ideas)**.",
+        "Para corregirla, presiona **Editar**, cambia lo necesario y presiona **Guardar cambios**.",
+        "Para planificarla, presiona **Al plan**. Revisa **Tarea**, **Área** y **Costo estimado (CLP)**, elige **Inicio** y **Fin**, y presiona **Agregar al plan**.",
+        "Para valorizarla como proyecto, presiona **A proyecto**. Completa los costos, el estado y si va a la **Carpeta jefes**, y presiona **Guardar proyecto**."
+      ],
+      campos: [["Inicio y Fin", "Obligatorias. Definen el año del plan y la barra de la carta Gantt."], ["Costo estimado (CLP)", "Viene con el valor aproximado de la idea. Suma en «Plan anual»."], ["Carpeta jefes", "Sí si el proyecto se presenta a la gerencia. Suma en «Carpeta valorizada»."]],
+      botones: ["Editar", "Al plan", "A proyecto", "Agregar al plan", "Guardar proyecto"],
+      advertencias: ["La idea no se borra: queda en la lista y su «Pasa a» cambia a «Plan anual» o «Proyecto».", "Puedes pasar la misma idea más de una vez. Revisa el plan antes para no repetirla."],
+      errores: [["El fin no puede ser anterior al inicio.", "Corrige una de las fechas."], ["No tienes permiso para hacer esto.", "Tu tipo de usuario necesita Mejoras."], SIN_CONEXION],
+      resultado: "Aparece **Agregada al plan** o **Proyecto guardado**. La tarea aparece en **Plan anual** y en la carta Gantt.",
+      relacionados: ["plan-anual", "proyectos", "registrar-idea"]
+    },
+    {
+      id: "plan-anual", categoria: "mejoras", icono: "barras", titulo: "¿Cómo reviso y corrijo el plan anual?",
+      descripcion: "Agrega tareas al plan del año y corrige sus fechas, costo o estado.",
+      objetivo: "Mantén al día el plan anual de Mejoras, que también se ve en la carta Gantt.",
+      palabras: ["plan", "anual", "año", "tarea", "costo", "estado", "editar", "agregar", "gantt", "mejoras"],
+      permisos: ["me"], ruta: "mejoras.html", accion: "Ir a Mejoras",
+      pasos: [
+        "En **Mejoras**, baja hasta **Plan anual** y elige el año con los botones.",
+        "Para sumar una tarea que no viene de una idea, presiona **+ Agregar al plan**.",
+        "Para corregir una, presiona **Editar** en su fila. Puedes cambiar el nombre, el área, el costo, las fechas y el estado.",
+        "Presiona **Guardar cambios**."
+      ],
+      campos: [["Estado", "Planificada, En curso, Por cerrar, Pendiente, Atrasada, Hecho o Cancelada."], ["Costo estimado (CLP)", "Suma en el total «Plan anual» y en Presupuesto, como comprometido."]],
+      botones: ["+ Agregar al plan", "Editar", "Guardar cambios"],
+      advertencias: ["Una tarea **Cancelada** sigue en esta tabla, pero sale de la carta Gantt y de los totales.", "Quien tenga Carta Gantt también puede marcar estas tareas en el **Cierre del día**."],
+      errores: [["El fin no puede ser anterior al inicio.", "Corrige una de las fechas."], SIN_CONEXION],
+      resultado: "Aparece **Plan actualizado** o **Agregada al plan**, y la carta Gantt muestra la tarea con sus datos nuevos.",
+      relacionados: ["idea-al-plan", "leer-gantt", "presupuesto"]
+    },
+    {
+      id: "proyectos", categoria: "mejoras", icono: "compra", titulo: "¿Cómo registro un proyecto valorizado?",
+      descripcion: "Agrega o corrige proyectos con sus costos.",
+      objetivo: "Lleva la lista de proyectos valorizados y lo que va a la carpeta de la gerencia.",
+      palabras: ["proyecto", "valorizado", "carpeta", "jefes", "materiales", "mano de obra", "costo", "nuevo", "editar"],
+      permisos: ["me"], ruta: "mejoras.html", accion: "Ir a Mejoras",
+      pasos: [
+        "En **Mejoras**, baja hasta **Proyectos valorizados**.",
+        "Para uno nuevo, presiona **+ Nuevo proyecto**. Para corregir uno, presiona **Editar** en su fila.",
+        "Completa **Proyecto**, **Materiales (CLP)**, **Mano de obra (CLP)**, **Estado**, **Carpeta jefes** y **Año**.",
+        "Presiona **Guardar proyecto** o **Guardar cambios**."
+      ],
+      campos: [["Proyecto", "Obligatorio."], ["Materiales y Mano de obra", "El total es la suma de los dos."], ["Estado", "En carpeta, Futuro, Aprobado o Ejecutado."], ["Carpeta jefes", "Sí suma el total en «Carpeta valorizada»."]],
+      botones: ["+ Nuevo proyecto", "Editar", "Guardar proyecto", "Guardar cambios"],
+      advertencias: ["Los proyectos no se eliminan: si se descarta, cambia su estado o quítalo de la carpeta."],
+      errores: [["Completa los campos marcados con *.", "Escribe el nombre del proyecto."], SIN_CONEXION],
+      resultado: "Aparece **Proyecto guardado** o **Proyecto actualizado**, y el total de la carpeta se recalcula.",
+      relacionados: ["idea-al-plan", "consultar-mejoras"]
+    },
+    {
+      id: "presupuesto", categoria: "remodelaciones", icono: "compra", titulo: "¿Cómo registro el presupuesto del año?",
+      descripcion: "Escribe el presupuesto de cada área y compáralo con lo gastado.",
+      objetivo: "Compara el presupuesto de cada área con lo gastado o comprometido en el año.",
+      palabras: ["presupuesto", "gastado", "saldo", "año", "monto", "plata", "dinero", "gasto"],
+      permisos: ["re"], ruta: "presupuesto.html", accion: "Ir a Presupuesto",
+      pasos: [
+        "En **Remodelaciones**, presiona **Presupuesto**, en «Apoyo de obra».",
+        "Elige el año con los botones.",
+        "Presiona **Editar** en la fila del área, escribe el monto y presiona **Guardar presupuesto**.",
+        "Revisa **Gastado o comprometido**, **Saldo** y **Usado**. Para llevarlo a Excel, presiona **Descargar Excel**."
+      ],
+      campos: [["Mantención general", "Suma el costo anotado en las visitas del año. Si una visita no tiene costo, no suma."], ["Mejoras", "Suma el costo estimado del plan anual: es lo comprometido, no lo pagado."], ["Remodelaciones", "Suma las compras de las obras con IVA, por fecha de compra. Las anuladas no suman."], ["Usado", "Verde bajo 80 %, sin color entre 80 y 100 %, y naranjo sobre 100 %."]],
+      botones: ["Editar", "Guardar presupuesto", "Descargar Excel"],
+      advertencias: ["El presupuesto se guarda por año y por área: cambiarlo no afecta los otros años."],
+      errores: [["Sin definir", "Esa área todavía no tiene presupuesto ese año. Presiona Editar."], SIN_CONEXION],
+      resultado: "Aparece **Presupuesto guardado** y la tabla muestra el saldo.",
+      relacionados: ["obra-compras", "plan-anual", "informes"]
+    },
+    {
+      id: "editar-insumo", categoria: "bodega", icono: "editar", titulo: "¿Cómo corrijo los datos de un insumo?",
+      descripcion: "Cambia el nombre, el uso, la unidad o el mínimo.",
+      objetivo: "Corrige los datos de un insumo sin tocar su stock.",
+      palabras: ["insumo", "editar", "corregir", "mínimo", "nombre", "unidad", "bodega"],
+      permisos: ["bodega"], ruta: "bodega-insumos.html", accion: "Ir a Bodega",
+      pasos: [ENTRADA_BODEGA, "Busca el insumo y presiona **Editar** en su fila.", "Cambia **Nombre**, **Uso**, **Unidad** o **Mínimo**.", "Presiona **Guardar cambios**."],
+      campos: [["Mínimo", "Con esta cantidad o menos, el insumo aparece **En mínimo**."]],
+      botones: ["Editar", "Guardar cambios"],
+      advertencias: ["Aquí no cambia el stock: para eso usa **Reponer** o **Corregir**."],
+      errores: [["Ya existe un insumo con ese nombre.", "Usa otro nombre o revisa el que ya existe."], ["El mínimo no puede ser negativo.", "Escribe cero o un número mayor."], SIN_CONEXION],
+      resultado: "Aparece **Insumo actualizado**.",
+      relacionados: ["crear-insumo", "corregir-stock", "consultar-stock"]
+    },
+    {
+      id: "informes", lectura: true, categoria: "inicio", icono: "barras", titulo: "¿Cómo saco un informe en Excel o PDF?",
+      descripcion: "Descarga la información en Excel o imprímela.",
+      objetivo: "Lleva la información del sistema a Excel o a papel, sin copiarla a mano.",
+      palabras: ["informe", "reporte", "excel", "pdf", "imprimir", "descargar", "exportar", "planilla", "historial"],
+      permisos: ["todos"], ruta: "informes.html", accion: "Ir a Informes", destacado: true,
+      pasos: [
+        "Presiona el menú **≡**, arriba a la derecha, y elige **Informes**.",
+        "Si el informe usa fechas, elige **Desde** y **Hasta**.",
+        "Presiona **Descargar Excel** para bajar el archivo.",
+        "O presiona **Ver para imprimir**. En la ventana de impresión, elige la impresora o **Guardar como PDF**."
+      ],
+      campos: [["Historial de visitas", "Visitas entre las fechas, de los grupos que puedes ver."], ["Stock de bodega", "Cuánto queda y qué comprar."], ["Compras de obras", "Con neto, IVA y total."], ["Mejoras y Prevención", "Ideas, plan y proyectos; tareas, EPP y charlas."]],
+      botones: ["Descargar Excel", "Ver para imprimir"],
+      advertencias: ["Solo aparecen los informes de los módulos que puedes abrir.", "Las listas de equipos, predio y habitaciones, Mejoras y Presupuesto también tienen **Descargar Excel**: baja lo que se ve en pantalla."],
+      errores: [["Revisa las fechas", "Elige Desde y Hasta, y que Hasta no sea anterior."], ["No se descargó", "Revisa la conexión y vuelve a presionar el botón."]],
+      resultado: "Se descarga un archivo .xlsx con la fecha de hoy en el nombre, o se abre la ventana de impresión.",
+      relacionados: ["buscar-equipo", "consultar-stock", "presupuesto"]
     }
   ];
 
@@ -1094,6 +1270,8 @@
     { pregunta: "¿Puedo corregir una visita que ya guardé?", permisos: ["todos"], respuesta: "No hay una opción para editarla o eliminarla. **Modificar** solo cambia la ficha. No crees una visita repetida para corregir otra: consulta al administrador.", tutoriales: ["corregir-equipo", "corregir-predio", "corregir-habitacion"] },
     { pregunta: "¿Cuándo uso «Reponer» y cuándo «Corregir»?", permisos: ["bodega"], respuesta: "**Reponer** suma lo que llegó. **Corregir** deja el stock en el total que contaste.", tutoriales: ["reponer-stock", "corregir-stock"] },
     { pregunta: "¿Cómo escribo un monto?", permisos: ["todos"], respuesta: "Escribe los números y el sistema agregará los puntos de miles. No uses decimales: escribe **18000**, no **18000,00**." },
+    { pregunta: "¿Qué significa «Tu tipo de usuario solo puede consultar»?", permisos: ["todos"], respuesta: "Tu tipo de usuario puede ver la información, pero no registrar, cambiar ni quitar datos. Si necesitas hacerlo, pídele al administrador que marque **Puede guardar** en Permisos.", tutoriales: ["permisos"] },
+    { pregunta: "¿Cómo saco un Excel o un informe para imprimir?", permisos: ["todos"], respuesta: "Abre el menú **≡** y elige **Informes**. También hay un botón **Descargar Excel** en las listas, en Mejoras y en Presupuesto.", tutoriales: ["informes"] },
     { pregunta: "Olvidé mi contraseña. ¿Qué hago?", permisos: ["todos"], respuesta: "El sistema no tiene recuperación automática. Pídele al administrador que la cambie.", tutoriales: ["editar-usuario"] },
     { pregunta: "Cambié los permisos, pero la persona no ve el cambio. ¿Por qué?", permisos: ["admin"], respuesta: "Los permisos se cargan al entrar. La persona debe salir y volver a entrar.", tutoriales: ["permisos"] }
   ];
@@ -1101,20 +1279,13 @@
   /* Lo que el sistema no hace, o hace solo en parte. claves son nombres de SINONIMOS. */
   const LIMITES = [
     {
-      claves: ["informe"], permisos: ["todos"], titulo: "El sistema no genera informes",
-      lineas: [
-        { permisos: ["todos"], texto: "No hay una opción para crear, descargar o exportar informes. Puedes revisar la información en las pantallas." }
-      ],
-      tutoriales: ["buscar-equipo", "buscar-predio", "buscar-habitacion", "consultar-calendario", "leer-gantt", "consultar-stock", "buscar-prevencion", "leer-proximos"]
-    },
-    {
       claves: ["borrar"], permisos: ["todos"], titulo: "¿Qué se puede eliminar?",
       lineas: [
         { permisos: ["todos"], texto: "No hay una opción general para eliminar. Las visitas no se pueden eliminar desde el sistema." },
         { permisos: ["prevencion"], texto: "En **Archivo**, puedes quitar entregas, charlas y papeles. A un trabajador se le **desvincula**, sin borrar su historial." },
         { permisos: ["prevencion"], texto: "Una tarea de prevención no se elimina, pero puedes dejarla como **Cancelada**." },
         { permisos: ["re"], texto: "Una compra no se elimina, pero puedes **anularla**. No se puede revertir. Las obras y los hitos tampoco se eliminan." },
-        { permisos: ["me"], texto: "Las ideas no se pueden eliminar." },
+        { permisos: ["me"], texto: "Las ideas, las tareas del plan y los proyectos no se eliminan: cambia su estado (Descartada, Cancelada)." },
         { permisos: ["bodega"], texto: "Los insumos y los movimientos de stock no se pueden eliminar. El total se ajusta con **Corregir**." },
         { permisos: ["proveedores"], texto: "Los proveedores no se pueden eliminar." },
         { permisos: ["admin"], texto: "Puedes eliminar una cuenta si no es la tuya, no es la última de administrador y no tiene registros asociados. Los tipos de usuario no se eliminan." }
@@ -1125,19 +1296,19 @@
       claves: ["editar"], permisos: ["todos"], titulo: "¿Qué se puede modificar?",
       lineas: [
         { permisos: ["todos"], texto: "Depende de la pantalla. No hay una opción general para editar las visitas guardadas." },
-        { permisos: ["equipos"], texto: "Puedes corregir las fichas de los equipos." },
+        { permisos: ["equipos"], texto: "Puedes corregir las fichas de los equipos y agregar equipos nuevos con **+ Nuevo**." },
         { permisos: ["predio"], texto: "Puedes corregir las fichas del predio." },
         { permisos: ["habitaciones"], texto: "Puedes corregir las fichas de las habitaciones." },
         { permisos: ["reactivas"], texto: "En **Reactivas**, **Modificar** corrige la ficha, pero no sus visitas." },
         { permisos: ["prevencion"], texto: "Puedes corregir las tareas de prevención y algunos datos de los trabajadores." },
-        { permisos: ["re"], texto: "En una obra, puedes cambiar la descripción y el estado. En una compra, solo el estado. Los hitos no se editan." },
-        { permisos: ["me"], texto: "Las ideas no se pueden editar." },
-        { permisos: ["bodega"], texto: "Puedes corregir el stock, pero no los datos de un insumo." },
-        { permisos: ["proveedores"], texto: "Los proveedores no se pueden editar." },
+        { permisos: ["re"], texto: "En una obra, puedes cambiar la descripción y el estado. En una compra, solo el estado. Los hitos se corrigen con **Editar**, y el presupuesto, en **Presupuesto**." },
+        { permisos: ["me"], texto: "Puedes editar ideas, tareas del plan anual y proyectos." },
+        { permisos: ["bodega"], texto: "Puedes corregir el stock y, con **Editar**, el nombre, el uso, la unidad y el mínimo de un insumo." },
+        { permisos: ["proveedores"], texto: "Puedes corregir los datos de un proveedor con **Editar**." },
         { permisos: ["admin"], texto: "Puedes editar usuarios, permisos y recuadros del inicio." },
         { permisos: ["gantt"], texto: "En el **Cierre del día**, cerrar una visita agrega otra al historial y no edita la original. En las capacitaciones y en las barras del plan, se guarda el cierre y cambia su estado. Si quedan pendientes, también cambia su fecha." }
       ],
-      tutoriales: ["corregir-equipo", "corregir-predio", "corregir-habitacion", "corregir-prevencion", "trabajador-datos", "obra-estado", "corregir-stock", "editar-usuario", "cierre-dia"]
+      tutoriales: ["corregir-equipo", "corregir-predio", "corregir-habitacion", "corregir-prevencion", "idea-al-plan", "plan-anual", "obra-hitos", "editar-insumo", "editar-usuario"]
     }
   ];
 
@@ -1147,7 +1318,7 @@
     editar: ["editar", "edita", "edito", "modificar", "modifica", "modifico", "corregir", "corrige", "corrijo", "cambiar", "cambia", "cambio", "actualizar", "actualiza", "actualizo"],
     consultar: ["consultar", "consulta", "consulto", "ver", "veo", "buscar", "busca", "busco", "revisar", "revisa", "reviso", "encontrar", "encuentra", "mirar", "leer", "leo"],
     borrar: ["borrar", "borra", "borro", "eliminar", "elimina", "elimino", "quitar", "quita", "quito", "sacar", "suprimir"],
-    informe: ["informe", "informes", "reporte", "reportes", "exportar", "imprimir", "descargar", "excel", "estadística", "estadísticas"],
+    informe: ["informe", "informes", "reporte", "reportes", "exportar", "imprimir", "descargar", "excel", "pdf", "planilla", "planillas", "estadística", "estadísticas"],
     mantencion: ["mantención", "mantenciones", "mantenimiento", "mantenimientos", "arreglo", "arreglos", "arreglar", "reparar", "reparación", "reparaciones"],
     habitacion: ["habitación", "habitaciones", "pieza", "piezas", "cuarto", "cuartos", "dormitorio", "recinto", "recintos"],
     bano: ["baño", "baños", "wc", "ducha", "lavamanos"],

@@ -11,7 +11,8 @@
     { codigo: "habitaciones", grupo: "Mantención", nombre: "Habitaciones" },
     { codigo: "prevencion", grupo: "Mantención", nombre: "Prevención" },
     { codigo: "proveedores", grupo: "Remodelaciones", nombre: "Proveedores" },
-    { codigo: "bodega", grupo: "Remodelaciones", nombre: "Bodega de insumos" }
+    { codigo: "bodega", grupo: "Remodelaciones", nombre: "Bodega de insumos" },
+    { codigo: "escribir", grupo: "General", nombre: "Puede guardar cambios" }
   ];
 
   function db() {
@@ -268,7 +269,8 @@
     { codigo: "mg", nombre: "Mantención general", detalle: "Equipos, predio y habitaciones" },
     { codigo: "me", nombre: "Mejoras", detalle: "Ideas y plan anual" },
     { codigo: "re", nombre: "Remodelaciones", detalle: "Zonas, compras y proveedores" },
-    { codigo: "gantt", nombre: "Carta Gantt", detalle: "Lo que pasa en el año" }
+    { codigo: "gantt", nombre: "Carta Gantt", detalle: "Lo que pasa en el año" },
+    { codigo: "escribir", nombre: "Puede guardar", detalle: "Sin marcar: solo consulta" }
   ];
   const PANTALLAS = {
     mg: [

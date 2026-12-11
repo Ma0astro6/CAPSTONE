@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Bodega de insumos de obra</title>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../css/estilos.css?v=63" />
+  <link rel="stylesheet" href="../css/estilos.css?v=66" />
 </head>
 <body>
   <div id="shell">
@@ -66,8 +66,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/config.js"></script>
   <script src="../js/supabase-client.js?v=2"></script>
-  <script src="../js/stock.js?v=2"></script>
-  <script src="../js/app.js?v=65"></script>
+  <script src="../js/stock.js?v=3"></script>
+  <script src="../js/app.js?v=66"></script>
   <script>
     mount([{label:"Inicio", href:"inicio.html"},{label:"Remodelaciones", href:"remodelaciones.html"},{label:"Bodega insumos", href:"bodega-insumos.html"}]);
 
@@ -104,10 +104,11 @@
         : "";
       tabla.innerHTML = slice.length
         ? '<div class="table-scroll"><table class="data"><thead><tr>' +
-          "<th>Insumo</th><th>Uso</th><th>Stock</th><th>Mínimo</th><th>Estado</th></tr></thead><tbody>" +
+          "<th>Insumo</th><th>Uso</th><th>Stock</th><th>Mínimo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>" +
           slice.map((it) => "<tr><td>" + esc(it.nombre) + "</td><td>" + esc(it.uso || "—") + "</td><td>" +
             esc(window.textoCantidad(it.stock) + " " + it.unidad) + "</td><td>" + esc(window.textoCantidad(it.minimo)) +
-            '</td><td><span class="chip ' + window.chipStock(it.estado) + '">' + esc(it.estado) + "</span></td></tr>").join("") +
+            '</td><td><span class="chip ' + window.chipStock(it.estado) + '">' + esc(it.estado) + "</span></td>" +
+            '<td><button type="button" class="btn-mini" data-escribe data-insumo="' + it.id + '">Editar</button></td></tr>').join("") +
           "</tbody></table></div>" + pager
         : '<p class="muted-mini">Ningún insumo coincide con la búsqueda.</p>';
       const antes = document.getElementById("pag-antes");
@@ -138,6 +139,29 @@
       estado.hidden = true;
       pintar();
     }
+
+    /* Corrige el nombre, el uso, la unidad o el mínimo. El stock se cambia con Reponer o Corregir. */
+    tabla.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-insumo]");
+      const it = b && items.find((x) => String(x.id) === b.getAttribute("data-insumo"));
+      if (!it) return;
+      formularioModal({
+        titulo: "Editar insumo",
+        nota: "El stock no cambia aquí: usa Reponer o Corregir.",
+        campos: [
+          { id: "nombre", label: "Nombre", requerido: true, valor: it.nombre },
+          { id: "uso", label: "Uso", valor: it.uso || "" },
+          { id: "unidad", label: "Unidad", valor: it.unidad || "un" },
+          { id: "minimo", label: "Mínimo", tipo: "number", valor: it.minimo }
+        ],
+        boton: "Guardar cambios",
+        alGuardar: async (v) => {
+          await window.editarInsumo(it.id, v);
+          await cargar();
+          return ["Insumo actualizado", v.nombre + " quedó con los datos nuevos."];
+        }
+      });
+    });
 
     document.getElementById("busca").addEventListener("input", (ev) => {
       filtro = ev.target.value;

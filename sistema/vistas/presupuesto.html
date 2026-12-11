@@ -4,25 +4,161 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Presupuesto</title>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../css/estilos.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/estilos.css?v=66" />
 </head>
 <body>
   <div id="shell">
     <main class="main">
-      <div class="kpi">
-        <div class="box"><span>Presupuesto obras 2026</span><b>$ 18M</b></div>
-        <div class="box"><span>Consumido</span><b>$ 7.4M</b></div>
-        <div class="box"><span>Saldo</span><b>$ 10.6M</b></div>
+      <p class="page-kicker">Remodelaciones</p>
+      <h2 class="page-title">Presupuesto</h2>
+      <p class="note">Escribe el presupuesto de cada área por año. Lo gastado se calcula solo: compras de las obras (Remodelaciones, con IVA), costo anotado en las visitas (Mantención general) y costo estimado del plan anual (Mejoras).</p>
+      <p class="muted-mini" id="pre-msg" style="text-align:center">Cargando…</p>
+      <div class="filters" style="justify-content:flex-start;align-items:center">
+        <div class="anio-switch" id="anio-pre" role="group" aria-label="Año"></div>
+        <button class="btn" type="button" id="btn-excel">Descargar Excel</button>
       </div>
-      <div class="panel">
-        <h3>Última compra (ejemplo)</h3>
-        <p>Tornillos + cortinas hab. 107 — se descuenta del ítem Remodelación y del stock.</p>
-        <button class="btn" type="button" style="margin-top:12px">Registrar orden de compra</button>
+      <div class="table-scroll">
+        <table class="data" id="tbl-pre">
+          <thead>
+            <tr>
+              <th>Área</th>
+              <th>Presupuesto</th>
+              <th>Gastado o comprometido</th>
+              <th>Saldo</th>
+              <th>Usado</th>
+              <th class="col-act" data-escribe>Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
       </div>
+      <p class="muted-mini" style="margin-top:12px">Mejoras muestra lo comprometido en el plan anual, no lo pagado. Las compras anuladas no suman.</p>
     </main>
   </div>
-  <script src="../js/app.js?v=65"></script>
-  <script>mount([{label:"Inicio", href:"inicio.html"},{label:"Presupuesto", href:"presupuesto.html"}]);</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-client.js?v=2"></script>
+  <script src="../js/app.js?v=66"></script>
+  <script>
+    mount([{label:"Inicio", href:"inicio.html"},{label:"Remodelaciones", href:"remodelaciones.html"},{label:"Presupuesto", href:"presupuesto.html"}], { agenda: false });
+
+    (function () {
+      const AREAS = [
+        ["MG", "Mantención general", "Costo de las visitas"],
+        ["ME", "Mejoras", "Costo estimado del plan anual"],
+        ["RE", "Remodelaciones", "Compras de las obras, con IVA"]
+      ];
+      const $ = (id) => document.getElementById(id);
+      let anio = new Date().getFullYear();
+      let datos = null;
+
+      async function leer(q) {
+        const { data, error } = await q;
+        if (error) throw new Error(error.message);
+        return data || [];
+      }
+
+      async function leerTodo() {
+        const desde = anio + "-01-01";
+        const hasta = anio + "-12-31";
+        const [pres, compras, visitas, plan, todos] = await Promise.all([
+          leer(db.from("presupuesto_anual").select("anio, pilar, monto").eq("anio", anio)),
+          leer(db.from("v_compra").select("total, fecha").gte("fecha", desde).lte("fecha", hasta)),
+          leer(db.from("visita").select("costo").gte("fecha", desde).lte("fecha", hasta).not("costo", "is", null)),
+          leer(db.from("tarea").select("costo_estimado, estado, fecha_inicio").eq("pilar", "ME").like("codigo", "gantt:%")
+            .gte("fecha_inicio", desde).lte("fecha_inicio", hasta)),
+          leer(db.from("presupuesto_anual").select("anio"))
+        ]);
+        const suma = (lista, campo) => lista.reduce((a, x) => a + Number(x[campo] || 0), 0);
+        return {
+          anio,
+          presupuesto: Object.fromEntries(pres.map((p) => [p.pilar, Number(p.monto)])),
+          gastado: {
+            MG: suma(visitas, "costo"),
+            ME: suma(plan.filter((t) => t.estado !== "cancelada"), "costo_estimado"),
+            RE: suma(compras, "total")
+          },
+          anios: [...new Set(todos.map((p) => Number(p.anio)))]
+        };
+      }
+
+      function pintar() {
+        const anios = new Set([new Date().getFullYear(), anio].concat(datos ? datos.anios : []));
+        $("anio-pre").innerHTML = [...anios].sort((a, b) => a - b).map((n) =>
+          '<button type="button" data-anio="' + n + '" class="' + (n === anio ? "on" : "") + '" aria-pressed="' + (n === anio) + '">' + n + "</button>").join("");
+        if (!datos) return;
+        $("tbl-pre").querySelector("tbody").innerHTML = AREAS.map(([pilar, nombre, origen]) => {
+          const tiene = Object.prototype.hasOwnProperty.call(datos.presupuesto, pilar);
+          const pre = datos.presupuesto[pilar] || 0;
+          const gas = datos.gastado[pilar] || 0;
+          const pct = tiene && pre > 0 ? Math.round((gas / pre) * 100) : null;
+          const tono = pct == null ? "" : pct > 100 ? " warn" : pct >= 80 ? "" : " ok";
+          return "<tr><td><b>" + escHtml(nombre) + "</b><br><small class='muted-mini'>" + escHtml(origen) + "</small></td>" +
+            '<td class="num">' + (tiene ? clp(pre) : "Sin definir") + "</td>" +
+            '<td class="num">' + clp(gas) + "</td>" +
+            '<td class="num money">' + (tiene ? clp(pre - gas) : "—") + "</td>" +
+            "<td>" + (pct == null ? "—" : '<span class="chip' + tono + '">' + pct + " %</span>") + "</td>" +
+            '<td class="acciones" data-escribe><button type="button" class="btn-mini" data-pilar="' + pilar + '">Editar</button></td></tr>';
+        }).join("");
+      }
+
+      async function cargar() {
+        try {
+          datos = await leerTodo();
+          pintar();
+          $("pre-msg").textContent = "Año " + anio + ".";
+        } catch (err) {
+          $("pre-msg").textContent = err.message || "No se pudo leer el presupuesto.";
+        }
+      }
+
+      $("anio-pre").addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-anio]");
+        if (!b) return;
+        anio = Number(b.getAttribute("data-anio"));
+        datos = null;
+        pintar();
+        $("pre-msg").textContent = "Cargando…";
+        cargar();
+      });
+
+      $("tbl-pre").addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-pilar]");
+        if (!b || !datos) return;
+        const pilar = b.getAttribute("data-pilar");
+        const nombre = AREAS.find((a) => a[0] === pilar)[1];
+        formularioModal({
+          titulo: "Presupuesto " + anio + " · " + nombre,
+          campos: [{ id: "monto", label: "Presupuesto del año (CLP)", tipo: "monto", requerido: true, valor: datos.presupuesto[pilar] || "" }],
+          boton: "Guardar presupuesto",
+          alGuardar: async (v) => {
+            const { error } = await db.from("presupuesto_anual")
+              .upsert({ anio, pilar, monto: v.monto }, { onConflict: "anio,pilar" });
+            if (error) throw new Error(errorBase(error));
+            await cargar();
+            return ["Presupuesto guardado", nombre + " " + anio + ": " + clp(v.monto) + "."];
+          }
+        });
+      });
+
+      $("btn-excel").addEventListener("click", () => {
+        if (!datos) return;
+        descargarExcel("Presupuesto " + anio, [{
+          nombre: "Presupuesto " + anio,
+          columnas: ["Área", "Presupuesto", "Gastado o comprometido", "Saldo", "Origen"],
+          filas: AREAS.map(([pilar, nombre, origen]) => {
+            const pre = datos.presupuesto[pilar];
+            const gas = datos.gastado[pilar] || 0;
+            return [nombre, pre == null ? "" : pre, gas, pre == null ? "" : pre - gas, origen];
+          })
+        }]);
+      });
+
+      pintar();
+      cargar();
+      if (window.autoActualizar) autoActualizar("presupuesto", leerTodo, (d) => { if (d.anio === anio) { datos = d; pintar(); } });
+    })();
+  </script>
 </body>
 </html>

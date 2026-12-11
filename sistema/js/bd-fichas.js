@@ -426,6 +426,58 @@
     if (up.error) throw new Error(up.error.message);
   }
 
+  /* Ficha nueva desde la pantalla. Usa el mismo código mg:<lista>:… que las fichas de planilla. */
+  async function crearFicha(fuente, datos) {
+    const spec = FUENTE[fuente];
+    if (!spec || fuente === "prevencion") throw new Error("Esta lista no permite agregar ítems aquí.");
+    await asegurarCatalogos();
+    const row = {};
+    Object.keys(datos || {}).forEach((k) => {
+      const v = String(datos[k] == null ? "" : datos[k]).trim();
+      if (v) row[k] = v;
+    });
+    const nombre = String(spec.nombre(row) || "").trim();
+    if (!nombre || /^(Radiador|Baño|TV|Pilas)$/.test(nombre)) throw new Error("Falta el nombre o la zona del ítem.");
+    const zonaId = await idZona(spec.zona(row));
+    const largo = spec.tabla === "tarea" ? 20 : 30;
+    const codigo = ("mg:" + fuente + ":n" + Date.now().toString(36)).slice(0, largo);
+    const notas = JSON.stringify(row);
+    let ins;
+    if (spec.tabla === "activo") {
+      ins = await db().from("activo").insert({
+        categoria_id: cache.cat[spec.cat],
+        codigo,
+        nombre: nombre.slice(0, 160),
+        subtipo: spec.subtipo ? (spec.subtipo(row) || null) : null,
+        zona_id: zonaId,
+        ubicacion_det: String(row.ubicacion || "").slice(0, 160) || null,
+        proveedor_id: row.proveedor ? await idProveedor(row.proveedor) : null,
+        notas
+      }).select("id").single();
+    } else {
+      ins = await db().from("tarea").insert({
+        pilar: "MG",
+        tipo: spec.tipo,
+        codigo,
+        nombre: nombre.slice(0, 200),
+        zona_id: zonaId,
+        estado: "planificada",
+        notas
+      }).select("id").single();
+    }
+    if (ins.error) {
+      if (ins.error.code === "23505") throw new Error("Ya hay un ítem con ese nombre en esa zona.");
+      throw new Error(ins.error.message);
+    }
+    if (fuente === "tvs") {
+      const tv = await db().from("activo_tv").insert({ activo_id: ins.data.id, marca: row.marca || null, pulgadas: row.pulgadas || null });
+      if (tv.error) throw new Error("El televisor quedó creado, pero no su marca y pulgadas: " + tv.error.message);
+    }
+    row.visitas = [];
+    row._bd = { tabla: spec.tabla, id: ins.data.id, fuente, original: {} };
+    return row;
+  }
+
   /* La visita y la salida de stock (consumo) se guardan juntas, o no se guarda ninguna. */
   async function guardarVisita(row, visita, consumo) {
     if (!row || !row._bd || !window.db) {
@@ -461,6 +513,7 @@
 
   window.cargarFichas = cargarFichas;
   window.guardarFicha = guardarFicha;
+  window.crearFicha = crearFicha;
   window.guardarVisita = guardarVisita;
   window.aplicarUltima = aplicarUltima;
 })();

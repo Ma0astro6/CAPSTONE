@@ -78,6 +78,7 @@ function headerHTML(sesion, crumbs) {
           <span></span><span></span><span></span>
         </button>
         <div class="menu-panel" hidden>
+          <a href="informes.html">Informes</a>
           ${admin}
           <a class="salir" href="${salir}" onclick="return salir(this)">Salir</a>
         </div>
@@ -116,6 +117,7 @@ const PAGINA_MENU = {
   "proveedores.html": "proveedores",
   "bodega-insumos.html": "bodega",
   "zona.html": "re",
+  "presupuesto.html": "re",
   "usuarios.html": "admin",
   "vista-usuario.html": "admin"
 };
@@ -204,6 +206,14 @@ function botonesAsignados() {
     return null;
   }
 }
+
+/* Un tipo de usuario sin «escribir» solo consulta: la base rechaza lo que intente guardar. */
+function puedeGuardar() {
+  const sesion = getSesion();
+  if (sesion && sesion.rol === "admin") return true;
+  return opcionVisible("escribir");
+}
+window.puedeGuardar = puedeGuardar;
 
 function opcionVisible(codigo) {
   const sesion = getSesion();
@@ -493,8 +503,47 @@ function applyCierreToGantt() {
   });
 }
 
+const ESTADO_PLAN = {
+  planificada: "Planificada",
+  en_curso: "En curso",
+  por_cerrar: "Por cerrar",
+  pendiente: "Pendiente",
+  atrasada: "Atrasada",
+  hecha: "Hecho"
+};
+
+/* Las barras del plan del hotel están en la base (tareas con código gantt:…), no en datos.js. */
+async function cargarPlanGantt() {
+  if (!window.db || typeof GANTT_OBRAS === "undefined") return;
+  const q = await window.db.from("tarea")
+    .select("id, codigo, pilar, nombre, fecha_inicio, fecha_fin, estado, zona(codigo)")
+    .like("codigo", "gantt:%")
+    .order("fecha_inicio");
+  if (q.error) throw new Error(q.error.message);
+  const filas = (q.data || []).filter((t) => t.fecha_inicio && t.estado !== "cancelada");
+  for (let i = GANTT_OBRAS.length - 1; i >= 0; i -= 1) {
+    if (!String(GANTT_OBRAS[i].id).startsWith("hito-")) GANTT_OBRAS.splice(i, 1);
+  }
+  filas.forEach((t) => {
+    const zona = t.zona && t.zona.codigo;
+    GANTT_OBRAS.push({
+      id: t.codigo.slice(6),
+      tareaId: t.id,
+      pilar: t.pilar,
+      nom: t.nombre,
+      ini: String(t.fecha_inicio).slice(0, 10),
+      fin: String(t.fecha_fin || t.fecha_inicio).slice(0, 10),
+      estado: ESTADO_PLAN[t.estado] || "Planificada",
+      href: t.pilar === "RE" ? (zona ? "zona.html?z=" + encodeURIComponent(zona) : "remodelaciones.html")
+        : t.pilar === "ME" ? "mejoras.html" : "calendario.html"
+    });
+  });
+  window.GANTT_ORIGINAL = null;
+}
+
 async function cargarCierres() {
   if (!window.db || typeof GANTT_OBRAS === "undefined") return;
+  await cargarPlanGantt();
   const tareas = await window.db.from("tarea").select("id, codigo").like("codigo", "gantt:%");
   if (tareas.error) throw new Error(tareas.error.message);
   const filas = tareas.data || [];
@@ -1302,6 +1351,92 @@ function mostrarDetalle(titulo, cuerpo) {
   modal.hidden = false;
 }
 
+/* Ventana de formulario reutilizable: editar o agregar algo sin cambiar de pantalla.
+   campos: [{ id, label, tipo: text|date|number|select|textarea|monto, valor, opciones: [[valor, texto]], requerido }]
+   alGuardar(valores) guarda y devuelve el texto del aviso; si falla, lanza un error con el motivo. */
+function formularioModal(op) {
+  let modal = document.getElementById("form-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.className = "modal-bg";
+    modal.id = "form-modal";
+    modal.hidden = true;
+    modal.innerHTML =
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="fm-encabezado">' +
+      '<div class="modal-head"><h3 id="fm-encabezado"></h3>' +
+      '<button class="btn btn-ghost" type="button" data-fm-cerrar>Cerrar</button></div>' +
+      '<form id="fm-form" novalidate></form></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener("click", (ev) => {
+      if (ev.target === modal || ev.target.closest("[data-fm-cerrar]")) modal.hidden = true;
+    });
+    modal.addEventListener("keydown", (ev) => { if (ev.key === "Escape") modal.hidden = true; });
+  }
+  const form = modal.querySelector("#fm-form");
+  modal.querySelector("#fm-encabezado").textContent = op.titulo;
+  const campo = (c) => {
+    const id = "fm-" + c.id;
+    const etiqueta = '<label for="' + id + '">' + escHtml(c.label) + (c.requerido ? " *" : "") + "</label>";
+    const valor = c.valor == null ? "" : c.valor;
+    if (c.tipo === "select") {
+      return etiqueta + '<select id="' + id + '">' + (c.opciones || []).map(([v, t]) =>
+        '<option value="' + escHtml(v) + '"' + (String(v) === String(valor) ? " selected" : "") + ">" + escHtml(t) + "</option>").join("") + "</select>";
+    }
+    if (c.tipo === "textarea") return etiqueta + '<textarea id="' + id + '" rows="3">' + escHtml(valor) + "</textarea>";
+    if (c.tipo === "monto") {
+      return etiqueta + '<input id="' + id + '" type="text" inputmode="numeric" data-monto value="' + escHtml(valor === "" ? "" : textoMonto(valor)) + '" />';
+    }
+    return etiqueta + '<input id="' + id + '" type="' + (c.tipo || "text") + '" value="' + escHtml(valor) + '"' +
+      (c.tipo === "number" ? ' min="0" step="any"' : "") + " />";
+  };
+  form.innerHTML = (op.nota ? '<p class="muted-mini">' + escHtml(op.nota) + "</p>" : "") +
+    '<div class="form-grid">' + op.campos.map((c) =>
+      '<div class="' + (c.tipo === "textarea" || c.ancho ? "full" : "") + '">' + campo(c) + "</div>").join("") + "</div>" +
+    '<p class="muted-mini" id="fm-msg" role="status"></p>' +
+    '<button class="btn btn-full btn-green" type="submit">' + escHtml(op.boton || "Guardar") + "</button>";
+  modal.hidden = false;
+  const primero = form.querySelector("input, select, textarea");
+  if (primero) primero.focus();
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const msg = form.querySelector("#fm-msg");
+    const valores = {};
+    op.campos.forEach((c) => {
+      const el = form.querySelector("#fm-" + c.id);
+      const v = el.value.trim();
+      valores[c.id] = c.tipo === "monto" ? leerMonto(v) : c.tipo === "number" ? (v === "" ? null : Number(v)) : v;
+    });
+    const falta = op.campos.find((c) => c.requerido && (valores[c.id] === "" || valores[c.id] == null));
+    if (falta) {
+      msg.textContent = "Completa los campos marcados con *.";
+      cuadro("Falta un dato", "Completa «" + falta.label + "».");
+      return;
+    }
+    const btn = form.querySelector("button[type=submit]");
+    btn.disabled = true;
+    msg.textContent = "Guardando…";
+    try {
+      const aviso = await op.alGuardar(valores);
+      modal.hidden = true;
+      if (aviso) cuadro(aviso[0], aviso[1]);
+    } catch (err) {
+      msg.textContent = err.message || "No se pudo guardar.";
+      cuadro("No se guardó", msg.textContent);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+window.formularioModal = formularioModal;
+
+/* Mensaje claro cuando la base rechaza algo. */
+function errorBase(error) {
+  if (!error) return "";
+  if (error.code === "23505") return "Ya existe uno con ese nombre.";
+  return error.message || "La base no respondió.";
+}
+window.errorBase = errorBase;
+
 function abrirDetalleGantt(id) {
   const vis = (window.VISITAS_CARTA || []).find((x) => x.id === id);
   if (vis) {
@@ -1431,7 +1566,7 @@ function bindMenu() {
 }
 
 /* Centro de Ayuda: el estilo entra con la barra; el contenido se carga recién cuando se usa. */
-const AYUDA_VER = "5";
+const AYUDA_VER = "6";
 const AYUDA_BASE = (function () {
   const src = document.currentScript && document.currentScript.src;
   return src ? new URL("../", src).href : "../";
@@ -1503,6 +1638,20 @@ function bindAyuda() {
   });
   if (pideAyuda() || sessionStorage.getItem("GUIA")) usarAyuda((ayuda) => ayuda.arrancar());
 }
+
+/* Excel: el generador se carga recién cuando alguien descarga un archivo. */
+let excelCarga = null;
+function descargarExcel(nombre, hojas) {
+  if (!excelCarga) {
+    excelCarga = cargarScriptAyuda("excel.js");
+    excelCarga.catch(() => { excelCarga = null; });
+  }
+  return excelCarga.then(() => window.descargarExcelAhora(nombre, hojas)).catch((err) => {
+    console.error(err);
+    cuadro("No se descargó", err && err.message ? err.message : "Revisa la conexión y vuelve a intentarlo.");
+  });
+}
+window.descargarExcel = descargarExcel;
 
 /* Recuerda cómo estaba cada campo al entrar en él, para avisar antes de salir desde la ayuda. */
 const camposTocados = new Map();
@@ -1646,8 +1795,10 @@ function mount(crumbs, opts) {
     return;
   }
   registrarVista();
+  document.body.classList.toggle("solo-consulta", !puedeGuardar());
   applyCierreToGantt();
-  host.insertAdjacentHTML("afterbegin", headerHTML(sesion, crumbs) + crumbHTML(crumbs));
+  host.insertAdjacentHTML("afterbegin", headerHTML(sesion, crumbs) + crumbHTML(crumbs) +
+    (puedeGuardar() ? "" : '<p class="aviso-consulta" role="note">Tu tipo de usuario solo puede consultar: no puede registrar ni cambiar datos.</p>'));
   bindMenu();
   bindAyuda();
   bindRegresar();

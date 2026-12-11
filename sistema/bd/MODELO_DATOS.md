@@ -27,7 +27,7 @@ Transversales: `proveedor`, `trabajador`, `usuario`, `insumo`, `movimiento_insum
 ### `index.html` — Login
 - **BD:** `usuario` (id, nombre, correo, login, clave_hash, rol, activo) y `rol`. `login_usuario` compara la clave con su hash y entrega un código de sesión que vence en 12 horas.
 - **Sesión:** `privado.sesion` (token_hash, usuario_id, creada_en, vence_en) guarda solo el hash del código. El esquema `privado` no se puede leer desde la API. El navegador guarda el código en `sessionStorage.SESION`.
-- **Administración:** las funciones de `seguridad-admin.sql` comprueban la sesión y el rol actual de la cuenta. La API no puede modificar `usuario`, `rol`, `permiso_menu` ni `inicio_boton`, y de `usuario` solo lee el `id`. Las tablas de trabajo aún no tienen permisos por rol.
+- **Administración:** las funciones de `seguridad-admin.sql` comprueban la sesión y el rol actual de la cuenta. La API no puede modificar `usuario`, `rol`, `permiso_menu` ni `inicio_boton`, y de `usuario` solo lee el `id`. Las tablas de trabajo tienen permisos por rol (`permisos-datos.sql` y `v66-permisos.sql`): leer pide `exigir_permiso` y guardar pide `exigir_escritura`, que también rechaza a los tipos que solo consultan.
 
 ### `inicio.html` — Calendario · Cierre del día · Carta Gantt
 - **Hoy:** `GANTT_OBRAS` hardcodeado en `datos.js`; cierre guardado en `sessionStorage.CIERRE_DIA`.

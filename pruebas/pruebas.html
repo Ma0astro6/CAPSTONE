@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pruebas del sistema</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 16px; }
+    #marco { width: 1280px; height: 860px; border: 1px solid #999; }
+    .ok { color: #1e6b33; } .mal { color: #a11; font-weight: 700; }
+    li { margin: 2px 0; }
+  </style>
+</head>
+<body>
+  <h1>Pruebas del sistema</h1>
+  <p id="estado">Preparando…</p>
+  <ol id="lista"></ol>
+  <iframe id="marco" title="Pantalla en prueba"></iframe>
+  <script src="/pruebas/semilla.js"></script>
+  <script src="/pruebas/casos.js"></script>
+  <script>
+    /* Ejecuta los casos uno por uno. El resultado queda en window.__resultado para correr.js. */
+    const marco = document.getElementById("marco");
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    const h = {
+      fallas: [],
+      errores: [],
+      ok(cond, msg) { if (!cond) h.fallas.push(msg); return !!cond; },
+      preparar({ rol = "admin", permisos = {}, bd = null } = {}) {
+        sessionStorage.clear();
+        sessionStorage.setItem("SESION", JSON.stringify({ id: 1, nombre: "Usuario de ejemplo", login: "ejemplo", rol, rol_nombre: rol, token: "simulado" }));
+        sessionStorage.setItem("PERMISOS", JSON.stringify(permisos));
+        if (bd) sessionStorage.setItem("__BD", JSON.stringify(bd(window.__SEMILLA__())));
+      },
+      async abrir(url) {
+        await new Promise((listo) => { marco.onload = listo; marco.src = url; });
+        const w = marco.contentWindow;
+        w.addEventListener("error", (e) => h.errores.push(url + ": " + e.message));
+        w.addEventListener("unhandledrejection", (e) => h.errores.push(url + ": " + (e.reason && e.reason.message || e.reason)));
+        w.print = () => { w.__imprimio = true; };
+        w.__blobs = [];
+        const crear = w.URL.createObjectURL.bind(w.URL);
+        w.URL.createObjectURL = (b) => { w.__blobs.push(b); return crear(b); };
+        await espera(500);
+        return w;
+      },
+      async esperar(fn, msg, ms = 5000) {
+        const fin = Date.now() + ms;
+        while (Date.now() < fin) {
+          try { const v = fn(); if (v) return v; } catch (e) { /* aún no */ }
+          await espera(100);
+        }
+        h.fallas.push("No ocurrió: " + msg);
+        return null;
+      },
+      doc() { return marco.contentDocument; },
+      win() { return marco.contentWindow; },
+      q(sel) { return marco.contentDocument.querySelector(sel); },
+      qa(sel) { return [...marco.contentDocument.querySelectorAll(sel)]; },
+      visible(el) { return !!(el && el.getClientRects().length); },
+      escribir(sel, valor) {
+        const el = h.q(sel);
+        if (!h.ok(el, "Falta el campo " + sel)) return;
+        el.value = valor;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      clic(sel) {
+        const el = typeof sel === "string" ? h.q(sel) : sel;
+        if (h.ok(el, "Falta " + sel)) el.click();
+      },
+      escrituras() { return JSON.parse(sessionStorage.getItem("__ESC") || "[]"); },
+      bd() { return JSON.parse(sessionStorage.getItem("__BD") || "null"); },
+      aviso() { const t = h.q("#aviso-resultado:not([hidden]) #aviso-resultado-tit"); return t ? t.textContent : ""; },
+      async blobXlsx() {
+        const w = h.win();
+        const b = await h.esperar(() => w.__blobs.find((x) => /spreadsheetml/.test(x.type)), "se genera un archivo Excel");
+        if (!b) return null;
+        const bytes = new Uint8Array(await b.arrayBuffer());
+        h.ok(bytes[0] === 0x50 && bytes[1] === 0x4b, "El Excel empieza como un ZIP (PK)");
+        return bytes;
+      }
+    };
+
+    (async () => {
+      const lista = document.getElementById("lista");
+      const resultado = [];
+      const solo = new URLSearchParams(location.search).get("solo");
+      const casos = window.CASOS.filter(([n]) => !solo || n.toLowerCase().includes(solo.toLowerCase()));
+      for (const [nombre, caso] of casos) {
+        h.fallas = [];
+        h.errores = [];
+        const t0 = Date.now();
+        try { await caso(h); } catch (e) { h.fallas.push("Excepción: " + (e && e.message || e)); }
+        const fallas = h.fallas.concat(h.errores.map((e) => "Error de JavaScript: " + e));
+        resultado.push({ nombre, ok: !fallas.length, fallas, ms: Date.now() - t0 });
+        const li = document.createElement("li");
+        li.className = fallas.length ? "mal" : "ok";
+        li.textContent = (fallas.length ? "✘ " : "✔ ") + nombre + (fallas.length ? " — " + fallas.join(" | ") : "");
+        lista.appendChild(li);
+        document.getElementById("estado").textContent = "Ejecutando… " + resultado.length + " de " + casos.length;
+      }
+      const malos = resultado.filter((r) => !r.ok).length;
+      document.getElementById("estado").textContent = malos ? malos + " casos con fallas." : "Todos los casos pasaron.";
+      window.__resultado = resultado;
+    })();
+  </script>
+</body>
+</html>

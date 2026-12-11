@@ -110,16 +110,31 @@
     ).join("");
   }
 
-  function urlArchivo(ruta) {
-    const pub = window.db.storage.from("trabajadores").getPublicUrl(ruta);
-    return pub && pub.data ? pub.data.publicUrl : "";
+  /* Cada papel se abre con un enlace que dura 2 minutos: los papeles no tienen un enlace público. */
+  async function abrirPapel(ruta) {
+    const ventana = window.open("", "_blank");
+    const firmado = await window.db.storage.from("trabajadores").createSignedUrl(ruta, 120);
+    if (firmado.error || !firmado.data || !firmado.data.signedUrl) {
+      if (ventana) ventana.close();
+      aviso("No se abrió", (firmado.error && firmado.error.message) || "No se pudo abrir el papel. Revisa la conexión.");
+      return;
+    }
+    if (ventana) ventana.location.href = firmado.data.signedUrl;
+    else window.location.href = firmado.data.signedUrl;
   }
+
+  root.addEventListener("click", (ev) => {
+    const a = ev.target.closest("[data-papel]");
+    if (!a) return;
+    ev.preventDefault();
+    abrirPapel(a.getAttribute("data-papel"));
+  });
 
   function filasArchivo(id) {
     const rows = de(archivos, id);
     if (!rows.length) return '<p class="dia-vacio">Sin papeles.</p>';
     return rows.map((r) =>
-      '<div class="trab-fila"><div><b><a href="' + esc(urlArchivo(r.ruta)) + '" target="_blank" rel="noopener">' +
+      '<div class="trab-fila"><div><b><a href="#" data-papel="' + esc(r.ruta) + '">' +
       esc(r.nombre) + "</a></b><small>" + fechaLinda(r.creado_en) + "</small></div>" +
       '<button type="button" class="btn btn-ghost" data-quitar="archivo" data-qid="' + r.id + '">Quitar</button></div>'
     ).join("");

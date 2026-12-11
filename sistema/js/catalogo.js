@@ -157,7 +157,11 @@ function montarCatalogo(cfg) {
         </select>
         <span class="cat-count" id="cnt"></span>
       </div>
-      <button type="button" class="btn btn-green" id="btn-visita">+ Agregar visita</button>
+      <div class="cat-botones">
+        <button type="button" class="btn" id="btn-excel">Descargar Excel</button>
+        ${cfg.fuente && cfg.fuente !== "prevencion" ? '<button type="button" class="btn" id="btn-nuevo">+ Nuevo</button>' : ""}
+        <button type="button" class="btn btn-green" id="btn-visita">+ Agregar visita</button>
+      </div>
     </div>
     <div class="table-scroll">
       <table class="data" id="tbl">
@@ -345,6 +349,58 @@ function montarCatalogo(cfg) {
       paint();
       if (window.cuadro) cuadro("Ficha guardada", "Los datos de " + labelOf(row) + " quedaron en la base. El historial de visitas no se tocó.");
     };
+  }
+
+  /* Ítem nuevo con los mismos datos que se corrigen en Modificar. */
+  function openNuevo() {
+    modalTitle.textContent = "Nuevo · " + cfg.title;
+    modalBody.innerHTML = `
+      <p class="muted-mini">Agrega un ítem que no está en la lista. Después puedes registrarle visitas.</p>
+      ${editKeys.map((k) => {
+        const col = cols.find((c) => c.key === k);
+        const lab = (col ? col.label : k.charAt(0).toUpperCase() + k.slice(1)) + (k === nameKey ? " *" : "");
+        return `<label>${esc(lab)}</label><input data-nk="${k}" type="text" />`;
+      }).join("")}
+      <p class="muted-mini" id="nuevo-msg"></p>
+      <button class="btn btn-full" type="button" id="nuevo-ok" style="margin-top:14px">Agregar a la lista</button>`;
+    modal.hidden = false;
+    const primero = modalBody.querySelector("[data-nk]");
+    if (primero) primero.focus();
+    modalBody.querySelector("#nuevo-ok").onclick = async () => {
+      const datos = {};
+      modalBody.querySelectorAll("[data-nk]").forEach((inp) => { datos[inp.getAttribute("data-nk")] = inp.value.trim(); });
+      const msg = modalBody.querySelector("#nuevo-msg");
+      if (!datos[nameKey]) {
+        msg.textContent = "Completa los campos marcados con *.";
+        if (window.cuadro) cuadro("Falta un dato", msg.textContent);
+        return;
+      }
+      const btn = modalBody.querySelector("#nuevo-ok");
+      btn.disabled = true;
+      try {
+        const row = await window.crearFicha(cfg.fuente, datos);
+        cfg.rows.push(row);
+        selected = cfg.rows.length - 1;
+        llenarFiltro();
+        closeModal();
+        paint();
+        if (window.cuadro) cuadro("Ítem agregado", labelOf(row) + " quedó en la lista. Ya puedes agregarle visitas.");
+      } catch (err) {
+        msg.textContent = err.message || "No se pudo agregar.";
+        if (window.cuadro) cuadro("No se guardó", msg.textContent);
+        btn.disabled = false;
+      }
+    };
+  }
+
+  function descargar() {
+    if (!window.descargarExcel) return;
+    const lista = filtered();
+    window.descargarExcel(cfg.title, [{
+      nombre: cfg.title,
+      columnas: cols.map((c) => c.label),
+      filas: lista.map(({ row }) => cols.map((c) => row[c.key] || ""))
+    }]);
   }
 
   async function openVisita(preselect) {
@@ -558,6 +614,15 @@ function montarCatalogo(cfg) {
   });
 
   main.querySelector("#btn-visita").addEventListener("click", () => openVisita(selected));
+  main.querySelector("#btn-excel").addEventListener("click", descargar);
+  const btnNuevo = main.querySelector("#btn-nuevo");
+  if (btnNuevo) btnNuevo.addEventListener("click", () => {
+    if (!window.crearFicha || !cfg.enBase) {
+      if (window.cuadro) cuadro("No se puede agregar", "La lista no está conectada a la base. Recarga la pantalla.");
+      return;
+    }
+    openNuevo();
+  });
   main.querySelector("#modal-x").addEventListener("click", closeModal);
   modal.addEventListener("click", (ev) => { if (ev.target === modal) closeModal(); });
 

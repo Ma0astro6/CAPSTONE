@@ -58,6 +58,8 @@
 
   function permitido(item) {
     if (!item || !Array.isArray(item.permisos) || !item.permisos.length) return false;
+    /* Quien solo consulta ve los tutoriales de lectura: los demás piden guardar datos. */
+    if (item.pasos && !item.lectura && window.puedeGuardar && !window.puedeGuardar()) return false;
     return item.permisos.every(tienePermiso) && (!item.ruta || puedeAbrirHref(item.ruta));
   }
 

@@ -168,6 +168,21 @@
     if (up.error) throw new Error(up.error.message);
   }
 
+  async function editarInsumo(insumoId, datos) {
+    const nombre = String((datos && datos.nombre) || "").trim().slice(0, 120);
+    if (!nombre) throw new Error("Falta el nombre del insumo.");
+    const minimo = num(datos.minimo);
+    if (minimo < 0) throw new Error("El mínimo no puede ser negativo.");
+    const up = await db().from("insumo").update({
+      nombre,
+      uso: String(datos.uso || "").trim().slice(0, 120) || null,
+      unidad: String(datos.unidad || "un").trim().slice(0, 20) || "un",
+      stock_minimo: minimo
+    }).eq("id", Number(insumoId)).select("id");
+    if (up.error) throw new Error(up.error.code === "23505" ? "Ya existe un insumo con ese nombre." : up.error.message);
+    if (!up.data || !up.data.length) throw new Error("No tienes permiso para editar insumos.");
+  }
+
   async function crearInsumo(datos) {
     const nombre = String((datos && datos.nombre) || "").trim().slice(0, 120);
     if (!nombre) throw new Error("Falta el nombre del insumo.");
@@ -190,6 +205,7 @@
   window.fijarStock = fijarStock;
   window.actualizarMinimo = actualizarMinimo;
   window.crearInsumo = crearInsumo;
+  window.editarInsumo = editarInsumo;
   window.htmlStock = htmlStock;
   window.chipStock = chipStock;
   window.textoCantidad = textoCantidad;

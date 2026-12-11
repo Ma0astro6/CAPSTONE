@@ -10,8 +10,29 @@ Elige un momento en que nadie use el sistema y avisa a Don Andrés. Al final, to
 | `seguridad-admin.sql` | Protege cuentas, roles y permisos | Sí, pero **Usuarios** no carga hasta publicar el código nuevo |
 | `permisos-datos.sql` | Aplica permisos por rol en los datos | **No.** Va al final |
 | `permisos-datos-revertir.sql` | Deshace `permisos-datos.sql` | — |
+| `v66-permisos.sql` | Permisos de la v66 y tipos que solo consultan | Sí |
+| `v66-papeles-privados.sql` | Papeles de trabajadores sin enlace público | **No.** Va después de publicar la v66 |
+| `v66-revertir.sql`, `v66-papeles-revertir.sql` | Deshacen la v66 | — |
 
 No ejecutes `esquema.sql` ni una versión anterior de `roles.sql` en la base del hotel.
+
+## Publicar la v66
+
+Los pasos 1 a 6 de más abajo ya se hicieron con la v64. Para la v66, sigue este orden:
+
+1. **Respaldo.** Haz uno nuevo, como dice el paso 1. Sin respaldo comprobado, no sigas.
+2. **Revisión.** Ejecuta `revisar-base.sql` y guarda el resultado. Los cuatro SQL anteriores deben decir **sí**.
+3. **Permisos de la v66.** Ejecuta `v66-permisos.sql`. Debe decir «Success. No rows returned». Si da un error, no se aplicó nada: guarda el mensaje y detente.
+   - La app publicada (v65) sigue funcionando. Desde aquí, el tipo **Invitado** solo consulta.
+4. **Avisa al equipo** para que publique la v66 (`main` en GitHub). Espera unos minutos y recarga el sitio.
+5. **Prueba con cada tipo de usuario** (sal y vuelve a entrar con cada uno):
+   - Administrador y Mantención: agrega un equipo de prueba con **+ Nuevo**, edita una idea, pasa una idea al plan, guarda un presupuesto y descarga un Excel en **Informes**. Después corrige o deja como «Cancelada» lo que creaste.
+   - Invitado: ve el aviso «solo puede consultar», no ve **+ Agregar visita** ni **Crear**, y puede abrir **Buscar** y el **Calendario**.
+6. **Papeles privados.** Ejecuta `v66-papeles-privados.sql` y haz la **prueba obligatoria** que está escrita al comienzo de ese archivo.
+   - Si al abrir un papel aparece «Tu sesión venció», ejecuta `v66-papeles-revertir.sql`: los papeles vuelven a abrirse como antes.
+7. **Revisión final.** Ejecuta otra vez `revisar-base.sql` y guarda el resultado.
+
+**Para deshacer la v66 completa:** primero `v66-papeles-revertir.sql` (si aplicaste el paso 6), después `permisos-datos.sql` y al final `v66-revertir.sql`. Después se puede volver a publicar la v65.
 
 ## 1. Respaldo
 
@@ -85,11 +106,16 @@ Háganlo en su celular y con trabajos reales. Anoten la fecha, quién participó
 | 4 | Registra una visita hecha solo por una empresa | |
 | 5 | Usa un insumo y comprueba el stock en Bodega | |
 | 6 | Marca «Se hizo» y «Quedó pendiente» en Cierre del día | |
-| 7 | Confirma si necesita editar los datos fijos de Mejoras y la Gantt | |
-| 8 | Aprueba lo que puede ver y hacer cada tipo de usuario | |
+| 7 | Pasa una idea al plan y la ve en la carta Gantt | |
+| 8 | Revisa el presupuesto del año y descarga un informe en Excel | |
+| 9 | Agrega un equipo o una reactiva nueva con **+ Nuevo** | |
+| 10 | Aprueba lo que puede ver y hacer cada tipo de usuario, incluido Invitado (solo consulta) | |
+
+El resultado se registra en `Validacion/Acta_piloto_Elalmendro.md`.
 
 ## Qué queda fuera
 
-- **Archivos de los trabajadores:** el espacio de archivos es público, así que quien tenga el enlace de un archivo puede abrirlo. Hay que cambiarlo aparte, junto con la forma en que la app abre los archivos.
 - **Permisos por tabla:** quien puede registrar visitas en un módulo también podría hacerlo en otro si llama directamente a la base.
 - **Claves visibles en el login:** siguen por decisión del equipo durante la prueba. Mientras estén ahí, cualquier persona con el enlace puede entrar con esas cuentas, aunque los permisos estén activos. Hay que cambiarlas y quitarlas antes del uso diario.
+- **Alertas por correo:** no existen. Necesitan un servicio externo de correo.
+- **Papeles de los trabajadores:** con `v66-papeles-privados.sql` dejan de ser públicos. Falta confirmar en la base real que Storage reciba la sesión (prueba obligatoria del paso 6).

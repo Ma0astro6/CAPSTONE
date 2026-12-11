@@ -151,7 +151,12 @@
     const main = document.querySelector("#shell main");
     if (!cfg || !main) return;
     if (modo === "buscar") pintarBuscar(main, cfg);
-    else pintarCrear(main, cfg);
+    else if (window.puedeGuardar && !window.puedeGuardar()) {
+      main.innerHTML = '<p class="page-kicker">Mantención general · ' + esc(cfg.titulo) + "</p>" +
+        '<h2 class="page-title">Solo consulta</h2>' +
+        '<p class="note">Tu tipo de usuario puede ver la información, pero no registrar mantenciones. ' +
+        '<a href="' + cfg.buscar + '">Ir a Buscar</a> para ver el historial.</p>';
+    } else pintarCrear(main, cfg);
   }
 
   function avisoCreado(nombre, extra) {

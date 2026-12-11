@@ -2679,3 +2679,48 @@ table.data select.estado-compra:disabled {
   .mg-alert-go { margin-left: 0; }
   .room-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* v66: botones de listas, informes, impresión y modo solo consulta */
+.cat-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.informes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; margin-top: 12px; }
+.informe h3 { margin: 0 0 6px; }
+.informe p { margin: 0 0 12px; color: var(--muted); }
+.informe-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.vista-imprimir { margin-top: 24px; }
+.vista-cabeza h2 { margin: 0; font-family: "Fraunces", Georgia, serif; color: var(--header); }
+.vista-cabeza p { margin: 4px 0 14px; color: var(--muted); }
+.aviso-consulta {
+  width: min(1240px, calc(100% - 48px));
+  margin: 10px auto 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(196, 163, 90, 0.6);
+  border-radius: 12px;
+  background: #fdf3da;
+  color: var(--header);
+  font-weight: 700;
+}
+/* Solo consulta: se ocultan las acciones que guardan. La base igual las rechazaría. */
+.solo-consulta [data-escribe],
+.solo-consulta #btn-visita,
+.solo-consulta #btn-nuevo,
+.solo-consulta [data-act="edit"],
+.solo-consulta a[href$="-crear.html"],
+.solo-consulta .mg-choice:not(.buscar),
+.solo-consulta .cierre-actions .btn:not(.btn-ghost),
+.solo-consulta #cal-programar { display: none !important; }
+@media print {
+  body { background: #fff; }
+  body::before, body::after { display: none; }
+  .topbar, .crumb, .aviso-consulta, .page-kicker, .page-title, .main > .note, #inf-fechas, .informes { display: none !important; }
+  .vista-imprimir { margin: 0; }
+  .table-scroll { overflow: visible; }
+  table.data th { background: #e9e9e9 !important; color: #000 !important; }
+  table.data td, table.data th { font-size: 11px; padding: 4px 6px; }
+}
+/* En el celular las tablas se desplazan a lo ancho en vez de partir las palabras letra por letra. */
+@media (max-width: 640px) {
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .work-wrap > *, .split > *, .trab-layout > * { min-width: 0; }
+  .table-scroll > table.data { table-layout: auto; min-width: 620px; }
+  .table-scroll > table.data td, .table-scroll > table.data th { word-break: normal; overflow-wrap: normal; }
+}

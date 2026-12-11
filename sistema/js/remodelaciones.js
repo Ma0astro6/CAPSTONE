@@ -317,7 +317,32 @@
       <td>${esc(h.fecha_inicio || "—")}</td>
       <td>${esc(h.fecha_fin || "—")}</td>
       <td>${esc(label)}</td>
+      <td><button type="button" class="btn-mini" data-escribe data-hito="${h.id}">Editar</button></td>
     </tr>`;
+  }
+
+  /* Corrige un hito ya guardado: nombre, fechas y estado. */
+  function editarHito(h, alTerminar) {
+    formularioModal({
+      titulo: "Editar hito",
+      campos: [
+        { id: "nombre", label: "Nombre", requerido: true, valor: h.nombre, ancho: true },
+        { id: "inicio", label: "Inicio", tipo: "date", requerido: true, valor: h.fecha_inicio || "" },
+        { id: "fin", label: "Fin", tipo: "date", requerido: true, valor: h.fecha_fin || "" },
+        { id: "estado", label: "Estado", tipo: "select", valor: h.estado, opciones: Object.keys(ESTADO_HITO).map((k) => [k, ESTADO_HITO[k]]) }
+      ],
+      boton: "Guardar cambios",
+      alGuardar: async (v) => {
+        if (v.fin < v.inicio) throw new Error("El fin del hito queda antes del inicio.");
+        const up = await db().from("tarea").update({
+          nombre: v.nombre.slice(0, 200), fecha_inicio: v.inicio, fecha_fin: v.fin, estado: v.estado
+        }).eq("id", h.id).select("id");
+        if (up.error) throw new Error(errorBase(up.error));
+        if (!up.data || !up.data.length) throw new Error("No tienes permiso para editar este hito.");
+        alTerminar();
+        return ["Hito actualizado", v.nombre + " quedó con los datos nuevos."];
+      }
+    });
   }
 
   async function montarZona(codigo, anioPedido) {
@@ -441,11 +466,18 @@
       }
       const selEstado = document.getElementById("obra-estado");
       selEstado.innerHTML = opciones(ESTADO_OBRA, obra.estado);
+      let hitosActuales = hitos;
+      document.getElementById("tabla-hitos").onclick = (ev) => {
+        const b = ev.target.closest("[data-hito]");
+        const h = b && hitosActuales.find((x) => String(x.id) === b.getAttribute("data-hito"));
+        if (h) editarHito(h, () => montarZona(codigo, anio));
+      };
       function pintarMovimientos(lista, listaHitos) {
+        hitosActuales = listaHitos;
         document.getElementById("tabla-compras").querySelector("tbody").innerHTML =
           lista.map(filaCompra).join("") || "<tr><td colspan='6'>Sin compras. La primera línea queda abajo.</td></tr>";
         document.getElementById("tabla-hitos").querySelector("tbody").innerHTML =
-          listaHitos.map(filaHito).join("") || "<tr><td colspan='4'>Sin hitos. Un hito con inicio y fin entra a la carta Gantt.</td></tr>";
+          listaHitos.map(filaHito).join("") || "<tr><td colspan='5'>Sin hitos. Un hito con inicio y fin entra a la carta Gantt.</td></tr>";
         document.getElementById("compra-total").textContent = dinero(lista.reduce((a, c) => a + Number(c.total || 0), 0));
         if (msg) {
           const nc = lista.length === 1 ? "1 compra" : lista.length + " compras";
@@ -640,8 +672,38 @@
         <td>${esc(p.contacto || p.telefono || "—")}</td>
         <td>${esc(p.que_se_compra || "—")}</td>
         <td>${esc(p.plazo_tipico || "—")}</td>
-      </tr>`).join("") || "<tr><td colspan='5'>Sin proveedores con ese filtro.</td></tr>";
+        <td><button type="button" class="btn-mini" data-escribe data-prov="${p.id}">Editar</button></td>
+      </tr>`).join("") || "<tr><td colspan='6'>Sin proveedores con ese filtro.</td></tr>";
     }
+    body.onclick = (ev) => {
+      const b = ev.target.closest("[data-prov]");
+      const p = b && filas.find((x) => String(x.id) === b.getAttribute("data-prov"));
+      if (!p) return;
+      formularioModal({
+        titulo: "Editar proveedor",
+        campos: [
+          { id: "nombre", label: "Nombre", requerido: true, valor: p.nombre },
+          { id: "rubro", label: "Rubro", valor: p.rubro || "" },
+          { id: "contacto", label: "Contacto", valor: p.contacto || "" },
+          { id: "telefono", label: "Teléfono", valor: p.telefono || "" },
+          { id: "compra", label: "Lo que se compra", valor: p.que_se_compra || "" },
+          { id: "plazo", label: "Plazo típico", valor: p.plazo_tipico || "" }
+        ],
+        boton: "Guardar cambios",
+        alGuardar: async (v) => {
+          const up = await db().from("proveedor").update({
+            nombre: v.nombre.slice(0, 120), rubro: v.rubro || null, contacto: v.contacto || null,
+            telefono: v.telefono || null, que_se_compra: v.compra || null, plazo_tipico: v.plazo || null
+          }).eq("id", p.id).select("id, nombre, rubro, contacto, telefono, que_se_compra, plazo_tipico");
+          if (up.error) throw new Error(up.error.code === "23505" ? "Ya existe un proveedor con ese nombre." : errorBase(up.error));
+          if (!up.data || !up.data.length) throw new Error("No tienes permiso para editar proveedores.");
+          Object.assign(p, up.data[0]);
+          filas.sort((a, b2) => a.nombre.localeCompare(b2.nombre, "es"));
+          dibujar();
+          return ["Proveedor actualizado", p.nombre + " quedó con los datos nuevos."];
+        }
+      });
+    };
     if (q) q.addEventListener("input", dibujar);
     try {
       if (msg) msg.textContent = "Cargando proveedores…";
