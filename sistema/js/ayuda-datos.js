@@ -10,6 +10,7 @@
    campos        [[nombre, explicación]]       errores  [[qué aparece, cómo se arregla]]
    resultado     qué debería pasar al terminar
    destacado     true si puede salir en Acceso rápido
+   video         { orden, titulo, dura }. Usa videos/<id>.mp4 y videos/<id>.jpg. Agrega el ícono de video, con los permisos del tutorial.
    guia          pasos en pantalla: { p: página, sel: selector, t: título, x: texto,
                  hasta: selector que aparece cuando la persona presiona lo marcado,
                  cruza: true si la persona elige la pantalla siguiente,
@@ -42,6 +43,7 @@
     const pagina = c.ruta;
     return {
       id: c.id,
+      video: c.video,
       categoria: c.categoria,
       icono: "mas",
       titulo: c.titulo,
@@ -110,6 +112,7 @@
   function buscar(c) {
     return {
       id: c.id,
+      video: c.video,
       categoria: c.categoria,
       icono: "buscar",
       titulo: c.titulo,
@@ -161,10 +164,11 @@
   const TUTORIALES = [
     /* ---------- Primeros pasos ---------- */
     {
-      id: "conocer-inicio", categoria: "inicio", titulo: "¿Cómo me muevo por el sistema?",
+      id: "conocer-inicio",
+      video: { orden: 1, titulo: "Conoce el sistema", dura: "0:52" }, categoria: "inicio", titulo: "¿Cómo me muevo por el sistema?",
       descripcion: "Conoce el inicio, vuelve a la pantalla anterior y sal de tu cuenta.",
       objetivo: "Aprende qué hay en la pantalla de inicio y cómo entrar, volver y salir.",
-      palabras: ["inicio", "menú", "regresar", "volver", "salir", "cerrar sesión", "navegar", "empezar", "pantalla"],
+      palabras: ["video", "inicio", "menú", "regresar", "volver", "salir", "cerrar sesión", "navegar", "empezar", "pantalla"],
       permisos: ["todos"], ruta: "inicio.html", accion: "Ir al inicio", destacado: true,
       pasos: [
         "En **Inicio**, debajo de **¿Qué quieres ver?**, presiona el recuadro de lo que necesitas. Cada tipo de usuario puede tener recuadros distintos.",
@@ -211,10 +215,12 @@
       relacionados: ["consultar-calendario", "cierre-dia", "conocer-inicio"]
     },
     {
-      id: "cierre-dia", categoria: "inicio", icono: "listo", titulo: "¿Cómo marco el Cierre del día?",
+      id: "cierre-dia",
+      video: { orden: 5, titulo: "Haz el Cierre del día", dura: "0:49" }, categoria: "inicio", icono: "listo", titulo: "¿Cómo marco el Cierre del día?",
       descripcion: "Indica qué se hizo y qué quedó pendiente.",
       objetivo: "Marca las tareas del día y elige cuándo retomar las que no se hicieron.",
-      palabras: ["cierre", "día", "se hizo", "quedó pendiente", "terminar", "retomar", "postergar"],
+      destacado: true,
+      palabras: ["video", "cierre", "día", "se hizo", "quedó pendiente", "terminar", "retomar", "postergar"],
       permisos: ["gantt"], ruta: "inicio.html", accion: "Ir al inicio",
       requisitos: ["Confirmar en terreno si el trabajo se hizo."],
       pasos: [
@@ -254,21 +260,25 @@
 
     /* ---------- Equipos ---------- */
     crear({
-      id: "crear-equipo", categoria: "equipos", permiso: "equipos", ruta: "equipos-crear.html", accion: "Registrar una mantención",
+      id: "crear-equipo",
+      video: { orden: 2, titulo: "Registra una mantención", dura: "0:52" },
+      categoria: "equipos", permiso: "equipos", ruta: "equipos-crear.html", accion: "Registrar una mantención",
       titulo: "¿Cómo registro una mantención de un equipo?",
       descripcion: "Anota un trabajo en una máquina, un radiador o un refrigerador.",
       objetivo: "Guarda en el historial de un equipo un trabajo hecho o por hacer.",
-      palabras: ["mantención", "generar", "equipo", "máquina", "caldera", "radiador", "refrigerador"],
+      palabras: ["video", "mantención", "generar", "equipo", "máquina", "caldera", "radiador", "refrigerador"],
       requisito: "El equipo debe estar en la lista.", item: "Equipo", elige: "el equipo", tipos: "Máquinas, Radiadores o Refrigeradores",
       entrada: "Entra a **Mantención general**. En **Equipos**, presiona **Crear**. Si tu inicio tiene **Generar mantención**, también puedes entrar por ahí.",
       falta: "Elige el equipo.", relacionados: ["buscar-equipo", "corregir-equipo", "consultar-calendario"]
     }),
     buscar({
-      id: "buscar-equipo", categoria: "equipos", permiso: "equipos", ruta: "equipos-buscar.html", accion: "Buscar un equipo", destacado: true,
+      id: "buscar-equipo",
+      video: { orden: 3, titulo: "Busca un equipo y su historial", dura: "0:36" },
+      categoria: "equipos", permiso: "equipos", ruta: "equipos-buscar.html", accion: "Buscar un equipo", destacado: true,
       titulo: "¿Cómo busco un equipo y veo su historial?",
       descripcion: "Encuentra un equipo y revisa sus visitas.",
       objetivo: "Encuentra un equipo y revisa qué se le hizo, cuándo y quién lo hizo.",
-      palabras: ["equipo", "máquina", "radiador", "refrigerador", "caldera"],
+      palabras: ["video", "equipo", "máquina", "radiador", "refrigerador", "caldera"],
       entrada: "Entra a **Mantención general**. En **Equipos**, presiona **Buscar**.",
       escribe: "el nombre, la ubicación o quién hizo una visita", tipos: "Máquinas, Radiadores o Refrigeradores",
       vacio: "No hay equipos con esa búsqueda.", relacionados: ["crear-equipo", "corregir-equipo"],
@@ -417,10 +427,11 @@
 
     /* ---------- Reactivas ---------- */
     {
-      id: "visita-reactiva", categoria: "reactivas", titulo: "¿Cómo registro la atención de una reactiva?",
+      id: "visita-reactiva",
+      video: { orden: 4, titulo: "Atiende una reactiva y descuenta stock", dura: "0:58" }, categoria: "reactivas", titulo: "¿Cómo registro la atención de una reactiva?",
       descripcion: "Anota la visita y, si usaste un insumo, descuéntalo.",
       objetivo: "Registra la atención de un aviso urgente y descuenta el insumo usado.",
-      palabras: ["reactiva", "emergencia", "urgente", "aviso", "recepción", "huésped", "visita", "descontar", "insumo", "recambio", "mantención"],
+      palabras: ["video", "reactiva", "emergencia", "urgente", "aviso", "recepción", "huésped", "visita", "descontar", "insumo", "recambio", "mantención"],
       permisos: ["reactivas"], ruta: "reactivas.html", accion: "Ir a Reactivas", destacado: true,
       requisitos: ["El recambio y la zona deben estar en la lista.", "Si usaste un insumo, debe haber stock suficiente."],
       pasos: [
@@ -1076,6 +1087,7 @@
   const PREGUNTAS = [
     { pregunta: "¿Por qué no veo un módulo o un tutorial?", permisos: ["todos"], respuesta: "Solo aparecen los de las pantallas que puede abrir tu tipo de usuario. Si necesitas otro acceso, pídeselo al administrador.", tutoriales: ["conocer-inicio", "permisos"] },
     { pregunta: "¿Pierdo lo que estoy escribiendo si abro la ayuda?", permisos: ["todos"], respuesta: "No. La ayuda se abre encima de la pantalla y tus datos siguen ahí. Si luego presionas un botón que te lleva a otra pantalla y hay cambios, el sistema te avisa. Recargar o salir por otros medios puede borrar lo que no guardaste.", tutoriales: ["conocer-inicio"] },
+    { pregunta: "¿Cómo veo los videos?", permisos: ["todos"], respuesta: "Presiona el ícono redondo con una cámara que aparece en algunas instrucciones. Ahí también puedes ver los pasos o hacer el recorrido, si está disponible. Los videos no tienen sonido: muestran el cursor y las instrucciones escritas. Puedes pausarlos, volver atrás o verlos en pantalla completa. Los datos son de ejemplo y nada de lo que ves se guarda en tu cuenta.", tutoriales: ["conocer-inicio"] },
     { pregunta: "¿El tutorial guiado guarda datos por mí?", permisos: ["todos"], respuesta: "No. Solo te muestra dónde hacer cada paso. Tú completas los datos y decides si quieres guardar. Puedes salir con **Salir** o con la tecla Esc.", tutoriales: ["conocer-inicio"] },
     { pregunta: "¿Cuál es la diferencia entre «Por hacerse» y «Terminada»?", permisos: ["mg"], respuesta: "**Por hacerse** aparece en el calendario el día de la fecha. **Terminada** indica que el trabajo ya se hizo; si agregas una próxima visita, esa fecha aparece en el calendario.", tutoriales: ["crear-equipo", "crear-predio", "crear-habitacion", "consultar-calendario"] },
     { pregunta: "Guardé la visita, pero el stock no cambió. ¿Qué hago?", permisos: ["mg"], respuesta: "No guardes la visita otra vez, porque quedaría repetida. Alguien con acceso a Bodega debe contar el insumo y usar **Corregir**.", tutoriales: ["corregir-stock"] },

@@ -12,6 +12,7 @@
     persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
     idea: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.700 1-2.500A6 6 0 0 0 12 3z"/>',
     obra: '<rect x="4" y="4" width="13" height="6" rx="1.500"/><path d="M17 7h3v5h-8v3"/><rect x="10.500" y="15" width="3" height="6" rx="1"/>',
+    video: '<rect x="3" y="6.500" width="12" height="11" rx="2.500"/><path d="M15 10.500l5.500-3v9l-5.500-3z"/>',
     caja: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
     barras: '<path d="M4 6h9M8 12h10M6 18h7"/>',
     llave: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',
@@ -30,6 +31,10 @@
   let alCerrar = null;
   let inertes = [];
   let volverFoco = null;
+  let volviendo = false;
+  let cineAbierto = "";
+  let botonVideo = null;
+  const alturas = {};
 
   function icono(nombre) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -152,14 +157,86 @@
   /* ---------- Piezas de la interfaz ---------- */
 
   function tarjeta(t) {
-    return '<a class="ayuda-tarjeta tono-' + categoria(t.categoria).tono + '" href="#ayuda=' + t.id + '">' +
+    return '<div class="ayuda-tarjeta-caja tono-' + categoria(t.categoria).tono + (t.video ? " con-video" : "") + '">' +
+      '<a class="ayuda-tarjeta" href="#ayuda=' + t.id + '">' +
       '<span class="ayuda-icono">' + icono(t.icono || categoria(t.categoria).icono) + "</span>" +
       '<span class="ayuda-tarjeta-txt"><b>' + texto(t.titulo) + "</b><small>" + texto(t.descripcion) + "</small>" +
-      '<span class="ayuda-ver">Ver tutorial <span aria-hidden="true">→</span></span></span></a>';
+      '<span class="ayuda-ver">Ver tutorial <span aria-hidden="true">→</span></span></span></a>' +
+      (t.video
+        ? '<button type="button" class="ayuda-ver-video" data-cine="' + t.id + '" title="Ver video (' + escHtml(t.video.dura) + ')" aria-label="Ver video: ' +
+          escHtml(t.video.titulo) + '">' + icono("video") + "</button>"
+        : "") + "</div>";
   }
 
   function tarjetas(lista) {
     return '<div class="ayuda-tarjetas">' + lista.map(tarjeta).join("") + "</div>";
+  }
+
+  function rutaVideo(t, ext) {
+    return AYUDA_BASE + "videos/" + t.id + "." + ext + "?v=" + AYUDA_VER;
+  }
+
+  function videoHTML(t) {
+    return '<div class="ayuda-video"><video controls muted playsinline preload="none" width="1280" height="960" poster="' + rutaVideo(t, "jpg") +
+      '" src="' + rutaVideo(t, "mp4") + '" aria-label="Video: ' + escHtml(t.video.titulo) + '"></video>' +
+      '<p class="muted-mini">Dura ' + escHtml(t.video.dura) + ". No tiene sonido: las instrucciones aparecen escritas. Los datos son de ejemplo.</p>" +
+      '<p class="ayuda-video-error" role="alert" hidden>No se pudo cargar el video. Revisa la conexión o sigue los pasos escritos.</p></div>';
+  }
+
+  function prepararVideo(caja) {
+    const video = caja.querySelector("video");
+    if (!video) return null;
+    video.muted = true;
+    video.addEventListener("error", () => { caja.querySelector(".ayuda-video-error").hidden = false; });
+    return video;
+  }
+
+  /* Ventana con el video. Está en el historial: la flecha atrás la cierra sin salir de la ayuda. */
+  function abrirCine(id, boton) {
+    botonVideo = boton;
+    history.pushState({ ayuda: saltos() + 1, cine: id }, "", location.href);
+    ponerCine();
+  }
+
+  function ponerCine() {
+    const id = (!panel.hidden && history.state && history.state.cine) || "";
+    const t = id && tutorial(id);
+    const nuevo = t && t.video ? t.id : "";
+    if (nuevo === cineAbierto) return;
+    const cine = panel.querySelector("#ayuda-cine");
+    const resto = [panel.querySelector(".ayuda-barra"), panel.querySelector("#ayuda-main")];
+    pausarVideos();
+    cineAbierto = nuevo;
+    cine.hidden = !nuevo;
+    cine.inert = false;
+    resto.forEach((el) => { el.inert = !!nuevo; });
+    if (!nuevo) {
+      cine.innerHTML = "";
+      if (!panel.hidden && botonVideo && botonVideo.isConnected) botonVideo.focus({ preventScroll: true });
+      botonVideo = null;
+      return;
+    }
+    cine.innerHTML = '<div class="ayuda-cine-hoja" role="dialog" aria-modal="true" aria-labelledby="ayuda-cine-titulo">' +
+      '<div class="ayuda-cine-cabeza"><h3 id="ayuda-cine-titulo">' + texto(t.video.titulo) + "</h3>" +
+      '<button type="button" class="btn btn-ghost" data-cine-cerrar>Cerrar video</button></div>' + videoHTML(t) +
+      '<div class="ayuda-acciones">' +
+      (t.guia ? '<button type="button" class="btn btn-green" data-guia="' + t.id + '">Hacer el recorrido</button>' : "") +
+      '<a class="btn' + (t.guia ? "" : " btn-green") + '" href="#ayuda=' + t.id + '" data-pasos>Ver los pasos</a></div></div>';
+    const video = prepararVideo(cine);
+    cine.querySelector("[data-cine-cerrar]").focus({ preventScroll: true });
+    video.play().catch(() => { /* queda listo para reproducirlo a mano */ });
+  }
+
+  /* Un doble clic no debe retroceder dos veces. */
+  function cerrarCine() {
+    const cine = panel.querySelector("#ayuda-cine");
+    if (!cineAbierto || cine.inert) return;
+    cine.inert = true;
+    history.back();
+  }
+
+  function pausarVideos() {
+    panel.querySelectorAll("video").forEach((v) => v.pause());
   }
 
   function enlaces(ids) {
@@ -179,13 +256,17 @@
     /* Primero lo que la persona tiene en su inicio. */
     const propias = (botonesAsignados() || []).map((f) => (botonInicio(f.codigo) || {}).href);
     const destacados = lista.filter((t) => t.destacado);
-    const rapidas = destacados.filter((t) => propias.includes(t.ruta))
-      .concat(destacados.filter((t) => !propias.includes(t.ruta))).slice(0, 6);
+    const orden = destacados.filter((t) => propias.includes(t.ruta))
+      .concat(destacados.filter((t) => !propias.includes(t.ruta)));
+    const rapidas = orden.filter((t) => t.video).sort((a, b) => a.video.orden - b.video.orden)
+      .concat(orden.filter((t) => !t.video)).slice(0, 6);
     const cats = D.categorias
       .map((c) => ({ c, n: lista.filter((t) => t.categoria === c.id).length }))
       .filter((x) => x.n);
     const preguntas = D.preguntas.filter(permitido);
-    return '<section class="ayuda-bloque"><h3>Acceso rápido</h3>' + tarjetas(rapidas) + "</section>" +
+    return '<section class="ayuda-bloque"><div class="ayuda-titulo-fila"><h3>Acceso rápido</h3>' +
+      (rapidas.some((t) => t.video) ? '<span class="ayuda-leyenda"><span>' + icono("video") + "</span>Tiene video</span>" : "") +
+      "</div>" + tarjetas(rapidas) + "</section>" +
       '<section class="ayuda-bloque"><h3>Por módulo</h3><div class="ayuda-modulos">' +
       cats.map(({ c, n }) =>
         '<a class="ayuda-modulo tono-' + c.tono + '" href="#ayuda=modulo-' + c.id + '">' +
@@ -305,6 +386,7 @@
       texto(t.objetivo) + "</p></div></header>" +
       '<div class="ayuda-acciones">' + accionesDe(t) +
       (t.guia ? '<button type="button" class="btn" data-guia="' + t.id + '">Iniciar tutorial guiado</button>' : "") + "</div>" +
+      seccion("Video", t.video ? videoHTML(t) : "") +
       seccion("Antes de empezar", listaHTML(t.requisitos)) +
       seccion("Paso a paso", '<ol class="ayuda-pasos">' + t.pasos.map((p) => "<li><span>" + texto(p) + "</span></li>").join("") + "</ol>") +
       seccion("Campos", campos) +
@@ -314,6 +396,7 @@
       seccion("Si algo sale mal", errores) +
       seccion("Resultado esperado", "<p>" + texto(t.resultado) + "</p>", "ayuda-bien") +
       (relacionados.length ? seccion("Tutoriales relacionados", tarjetas(relacionados)) : "") + "</article>";
+    prepararVideo(main);
   }
 
   /* ---------- Panel e historial del navegador ---------- */
@@ -329,15 +412,14 @@
     panel.id = "ayuda-panel";
     panel.className = "ayuda-fondo";
     panel.hidden = true;
-    const pantalla = nombrePantalla();
     panel.innerHTML =
       '<div class="ayuda-hoja" role="dialog" aria-modal="true" aria-labelledby="ayuda-titulo">' +
-      '<div class="ayuda-barra"><button type="button" class="btn btn-ghost" id="ayuda-volver">← Volver' +
-      (pantalla ? " a «" + escHtml(pantalla) + "»" : "") + "</button>" +
+      '<div class="ayuda-barra"><button type="button" class="btn btn-ghost" id="ayuda-volver"></button>' +
       '<button type="button" class="btn btn-ghost" id="ayuda-cerrar">Cerrar</button></div>' +
-      '<div class="ayuda-main" id="ayuda-main"></div></div>';
+      '<div class="ayuda-main" id="ayuda-main"></div>' +
+      '<div class="ayuda-cine" id="ayuda-cine" hidden></div></div>';
     document.body.appendChild(panel);
-    panel.querySelector("#ayuda-volver").onclick = () => cerrar();
+    panel.querySelector("#ayuda-volver").onclick = atras;
     panel.querySelector("#ayuda-cerrar").onclick = () => cerrar();
     panel.addEventListener("click", alHacerClic);
     panel.addEventListener("keydown", alTeclear);
@@ -346,6 +428,15 @@
   function alHacerClic(ev) {
     if (ev.target === panel) {
       cerrar();
+      return;
+    }
+    if (ev.target.id === "ayuda-cine" || ev.target.closest("[data-cine-cerrar]")) {
+      cerrarCine();
+      return;
+    }
+    const cine = ev.target.closest("[data-cine]");
+    if (cine) {
+      abrirCine(cine.getAttribute("data-cine"), cine);
       return;
     }
     const guia = ev.target.closest("[data-guia]");
@@ -358,14 +449,33 @@
     if (!a || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     ev.preventDefault();
     const href = a.getAttribute("href");
-    if (a.hasAttribute("data-ir")) ir(href);
-    else navegar(href);
+    if (a.hasAttribute("data-ir")) {
+      ir(href);
+      return;
+    }
+    if (a.hasAttribute("data-pasos")) {
+      /* Los pasos reemplazan al video: «Volver atrás» lleva a la lista. */
+      const misma = location.hash === href;
+      if (misma) {
+        cerrarCine();
+        return;
+      }
+      botonVideo = null;
+      history.replaceState({ ayuda: saltos() }, "", location.pathname + location.search + href);
+      sincronizar();
+      return;
+    }
+    navegar(href);
   }
 
   function alTeclear(ev) {
     if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
+      if (cineAbierto) {
+        cerrarCine();
+        return;
+      }
       const q = panel.querySelector("#ayuda-q");
       if (q && document.activeElement === q && q.value) {
         q.value = "";
@@ -377,7 +487,7 @@
       return;
     }
     if (ev.key !== "Tab") return;
-    const lista = [...panel.querySelectorAll("a[href], button, input, summary")].filter((el) => el.getClientRects().length);
+    const lista = [...panel.querySelectorAll("a[href], button, input, summary, video")].filter((el) => el.getClientRects().length && !el.closest("[inert]"));
     if (!lista.length) return;
     const primero = lista[0];
     const ultimo = lista[lista.length - 1];
@@ -399,6 +509,28 @@
     if (location.hash === hash) return;
     history.pushState({ ayuda: saltos() + 1 }, "", location.pathname + location.search + hash);
     sincronizar();
+  }
+
+  /* En la portada vuelve a la pantalla. Dentro de la ayuda, retrocede un paso para ver más instrucciones. */
+  function atras() {
+    if (location.hash === "#ayuda") {
+      cerrar();
+      return;
+    }
+    volviendo = true;
+    if (saltos() > 1) {
+      history.back();
+      return;
+    }
+    /* Se entró directo a este tutorial: no hay un paso anterior, así que abre la portada. */
+    history.replaceState(history.state, "", location.pathname + location.search + "#ayuda");
+    sincronizar();
+  }
+
+  function rotularVolver(enPortada) {
+    const pantalla = nombrePantalla();
+    panel.querySelector("#ayuda-volver").textContent =
+      !enPortada ? "← Volver atrás" : "← Volver" + (pantalla ? " a «" + pantalla + "»" : "");
   }
 
   function bloquear(si) {
@@ -429,26 +561,39 @@
     }
     let id = location.hash.slice("#ayuda=".length);
     try { id = decodeURIComponent(id); } catch (e) { /* queda como vino y cae en «no disponible» */ }
-    if (vista === "v:" + id) return;
-    vista = "v:" + id;
+    if (vista === "v:" + id) {
+      volviendo = false;
+      ponerCine();
+      return;
+    }
     const main = panel.querySelector("#ayuda-main");
+    if (vista) alturas[vista] = main.scrollTop;
+    vista = "v:" + id;
+    const altura = volviendo ? alturas[vista] || 0 : 0;
+    volviendo = false;
+    pausarVideos();
+    rotularVolver(!id);
     const modulo = id.indexOf("modulo-") === 0 ? D.categorias.find((c) => c.id === id.slice(7)) : null;
     const t = tutorial(id);
     if (!id) pintarPortada(main);
     else if (modulo) pintarModulo(main, modulo);
     else if (t) pintarTutorial(main, t);
     else pintarNoDisponible(main);
-    main.scrollTop = 0;
+    main.scrollTop = altura;
     main.classList.remove("ayuda-entra");
     void main.offsetWidth;
     main.classList.add("ayuda-entra");
     const foco = panel.querySelector("#ayuda-titulo");
-    if (foco) foco.focus({ preventScroll: true });
+    ponerCine();
+    if (foco && !cineAbierto) foco.focus({ preventScroll: true });
   }
 
   function ocultar() {
+    pausarVideos();
     panel.hidden = true;
     vista = "";
+    volviendo = false;
+    ponerCine();
     bloquear(false);
     if (volverFoco && volverFoco.isConnected) volverFoco.focus({ preventScroll: true });
     const seguir = alCerrar;

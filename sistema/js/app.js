@@ -1431,7 +1431,7 @@ function bindMenu() {
 }
 
 /* Centro de Ayuda: el estilo entra con la barra; el contenido se carga recién cuando se usa. */
-const AYUDA_VER = "4";
+const AYUDA_VER = "5";
 const AYUDA_BASE = (function () {
   const src = document.currentScript && document.currentScript.src;
   return src ? new URL("../", src).href : "../";
