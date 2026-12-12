@@ -632,6 +632,12 @@ function montarCatalogo(cfg) {
   paint();
   if (cfg.conStock) refrescarStock();
 
+  /* Llegó desde «+ Nuevo» de Mantención: abre la ventana para agregar. */
+  if (/[?&]nuevo=1/.test(location.search)) {
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (btnNuevo && cfg.enBase && window.crearFicha && (!window.puedeGuardar || window.puedeGuardar())) openNuevo();
+  }
+
   if (!cfg.enBase || !window.autoActualizar) return;
   autoActualizar("lista", () => window.cargarFichas(cfg.fuente, true), (rows) => {
     if (!rows.length) return;

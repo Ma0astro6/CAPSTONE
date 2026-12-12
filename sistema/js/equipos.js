@@ -359,6 +359,7 @@
       '<input id="q" type="search" placeholder="' + esc(cfg.placeholder) + '" />' +
       (unTipo ? "" : '<select id="tipo">' + opcionesTipo(cfg, "Todos") + "</select>") +
       '<span class="cat-count" id="cnt"></span></div>' +
+      (cfg.fuentes[0][0] === "prevencion" ? "" : '<button type="button" class="btn" id="btn-nuevo-grupo" data-escribe>+ Nuevo</button>') +
       '<a class="btn btn-green" href="' + cfg.crear + '">Crear mantención</a></div>' +
       '<div class="table-scroll"><table class="data"><thead><tr>' +
       (unTipo ? "" : "<th>Tipo</th>") +
@@ -437,6 +438,26 @@
     });
     $("modal-x").addEventListener("click", () => { $("modal").hidden = true; });
     $("modal").addEventListener("click", (ev) => { if (ev.target === $("modal")) $("modal").hidden = true; });
+
+    /* + Nuevo: se elige el tipo y se abre su lista con la ventana para agregar. */
+    function nuevoItem() {
+      if (window.puedeGuardar && !window.puedeGuardar()) return;
+      const ir = (fuente) => { location.href = fuente + ".html?nuevo=1"; };
+      if (cfg.fuentes.length < 2) { ir(cfg.fuentes[0][0]); return; }
+      formularioModal({
+        titulo: "Agregar " + cfg.item + " nuevo",
+        nota: "Elige qué vas a agregar. Se abre su lista con la ventana para completar los datos.",
+        campos: [{ id: "tipo", label: "¿Qué vas a agregar?", tipo: "select", requerido: true,
+          opciones: cfg.fuentes.map((f) => [f[0], f[1]]) }],
+        boton: "Continuar",
+        alGuardar: (v) => { ir(v.tipo); }
+      });
+    }
+    if ($("btn-nuevo-grupo")) $("btn-nuevo-grupo").addEventListener("click", nuevoItem);
+    if (/[?&]nuevo=1/.test(location.search)) {
+      history.replaceState(null, "", location.pathname + location.hash);
+      if ($("btn-nuevo-grupo")) nuevoItem();
+    }
 
     cargarGrupo(cfg).then((rows) => {
       items = rows;

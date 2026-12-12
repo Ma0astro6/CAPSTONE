@@ -37,7 +37,8 @@ for (const t of D.tutoriales) {
   if (!cats.includes(t.categoria)) errores.push(t.id + ": categoría desconocida " + t.categoria);
   if (t.icono && !iconos.includes(t.icono)) errores.push(t.id + ": ícono desconocido " + t.icono);
   (t.permisos || []).forEach((p) => { if (!codigos.has(p)) errores.push(t.id + ": permiso desconocido " + p); });
-  for (const r of [t.ruta, ...(t.accesos || []).map((a) => a[1]), ...(t.guia || []).map((g) => g.p)]) {
+  for (const r0 of [t.ruta, ...(t.accesos || []).map((a) => a[1]), ...(t.guia || []).map((g) => g.p)]) {
+    const r = String(r0).split("?")[0];
     if (!vistas[r]) errores.push(t.id + ": la pantalla " + r + " no existe");
     else if (r !== "inicio.html" && menu[r] && !t.permisos.includes(menu[r]) && !t.permisos.includes("admin")) {
       errores.push(t.id + ": " + r + " pide el permiso " + menu[r] + " y el tutorial no lo exige");

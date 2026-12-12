@@ -50,6 +50,34 @@ caso("Listas: + Nuevo agrega un equipo", async (h) => {
   h.ok(h.qa("#tbl tbody tr[data-i]").length === 3, "La lista muestra el equipo nuevo");
 });
 
+caso("Mantención: + Nuevo lleva a la lista con la ventana abierta", async (h) => {
+  h.preparar();
+  await h.abrir("/vistas/mantencion.html");
+  const btn = h.q('a.mg-choice.nuevo[href="equipos-buscar.html?nuevo=1"]');
+  h.ok(h.visible(btn), "Equipos muestra + Nuevo");
+  h.ok(h.qa("a.mg-choice.nuevo").length === 3, "Equipos, Predio y Habitaciones tienen + Nuevo");
+  h.clic(btn);
+  await h.esperar(() => h.q("#fm-tipo"), "Buscar abre «¿Qué vas a agregar?»");
+  h.ok(h.visible(h.q("#btn-nuevo-grupo")), "Buscar también tiene + Nuevo");
+  h.ok(!/nuevo=1/.test(h.win().location.search), "Se limpia ?nuevo=1 de la dirección");
+  h.q("#fm-tipo").value = "radiadores";
+  h.q("#fm-tipo").form.requestSubmit();
+  await h.esperar(() => /radiadores/.test(h.win().location.pathname) && h.q("[data-nk]") && h.visible(h.q("#nuevo-ok")), "Radiadores abre la ventana para agregar");
+  h.ok(h.escrituras().filter((e) => e.op === "insert" && e.t === "activo").length === 0, "Llegar no guarda nada");
+});
+
+caso("Inicio: el cuadro se abre con una animación liviana", async (h) => {
+  h.preparar();
+  await h.abrir("/vistas/inicio.html");
+  const tile = await h.esperar(() => h.q('a.tile[href$="mantencion.html"]'), "aparece el cuadro de Mantención");
+  if (!tile) return;
+  h.win().matchMedia = () => ({ matches: false });
+  h.clic(tile);
+  const capa = await h.esperar(() => h.q(".tile-abre"), "aparece la capa que crece", 1000);
+  h.ok(capa && /inset/.test(capa.style.clipPath), "Anima el recorte (clip-path), no el tamaño");
+  await h.esperar(() => /mantencion/.test(h.win().location.pathname), "llega a Mantención general", 3000);
+});
+
 caso("Listas: + Nuevo en Televisores guarda marca y pulgadas", async (h) => {
   h.preparar();
   await h.abrir("/vistas/tvs.html");
@@ -203,6 +231,7 @@ caso("Solo consulta: se ocultan las acciones que guardan", async (h) => {
   h.ok(!h.q("#f"), "No hay formulario");
   await h.abrir("/vistas/mantencion.html");
   h.ok(!h.visible(h.q('a[href="equipos-crear.html"]')) && h.visible(h.q('a[href="equipos-buscar.html"]')), "En Mantención general se ve Buscar y no Crear");
+  h.ok(!h.visible(h.q("a.mg-choice.nuevo")), "Tampoco se ve + Nuevo");
   await h.win().usarAyuda(() => 0);
   h.ok(!h.win().AYUDA.tutorial("crear-equipo") && h.win().AYUDA.tutorial("buscar-equipo"), "La Ayuda muestra solo tutoriales de consulta");
 });

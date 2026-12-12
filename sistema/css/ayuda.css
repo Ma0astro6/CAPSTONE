@@ -1,30 +1,6 @@
 /* Centro de Ayuda y guías en pantalla. Usa las variables de estilos.css. */
 
-/* Botón de la barra */
-.topbar .btn-ayuda {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-}
-.btn-ayuda svg { flex: none; }
-.btn-ayuda:focus-visible { outline: 3px solid var(--gold-2); outline-offset: 2px; }
-.topbar .who { min-width: 0; }
-.topbar .who b, .topbar .who span { overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 640px) {
-  .topbar { gap: 8px; padding: 10px 12px; }
-  .topbar .logo-wrap { min-width: 0; padding: 6px; }
-  .topbar .logo-wrap svg { width: 92px; }
-  .topbar .who { flex: 1 1 0; padding: 0 2px; }
-  .topbar .who span { white-space: nowrap; }
-  .topbar .spacer { display: none; }
-  .topbar .btn-ayuda { width: 46px; padding: 0; }
-  .topbar .btn-ayuda span { display: none; }
-}
+/* El botón de la barra está en estilos.css, para que no salte al cargar. */
 
 /* Panel */
 .ayuda-abierta, .ayuda-abierta body { overflow: hidden; }

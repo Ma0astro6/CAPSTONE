@@ -311,38 +311,23 @@ function abrirCuadroPantalla(a, tono) {
     return;
   }
   cuadroYendo = true;
+  /* La capa ya ocupa toda la pantalla; solo se anima el recorte (clip-path),
+     sin cambiar tamaños ni letras en cada cuadro: así no se traba. */
   const capa = document.createElement("div");
   capa.className = "tile-abre " + tono;
   capa.innerHTML = a.innerHTML;
-  capa.style.top = r.top + "px";
-  capa.style.left = r.left + "px";
-  capa.style.width = r.width + "px";
-  capa.style.height = r.height + "px";
-  capa.style.borderRadius = "18px";
-  capa.style.padding = "18px 16px";
+  const ancho = window.innerWidth, alto = window.innerHeight;
+  const desde = "inset(" + r.top + "px " + Math.max(0, ancho - r.right) + "px " +
+    Math.max(0, alto - r.bottom) + "px " + r.left + "px round 18px)";
+  capa.style.clipPath = desde;
   document.body.appendChild(capa);
   document.body.style.overflow = "hidden";
-  a.style.visibility = "hidden";
   let anim;
   try {
     anim = capa.animate([
-      {
-        top: r.top + "px",
-        left: r.left + "px",
-        width: r.width + "px",
-        height: r.height + "px",
-        borderRadius: "18px",
-        padding: "18px 16px"
-      },
-      {
-        top: "0px",
-        left: "0px",
-        width: "100vw",
-        height: "100vh",
-        borderRadius: "0px",
-        padding: "72px 64px"
-      }
-    ], { duration: 520, easing: "cubic-bezier(.22, .82, .2, 1)", fill: "forwards" });
+      { clipPath: desde },
+      { clipPath: "inset(0px 0px 0px 0px round 0px)" }
+    ], { duration: 460, easing: "cubic-bezier(.22, .82, .2, 1)", fill: "forwards" });
   } catch (e) {
     try { sessionStorage.setItem("CUADRO_ABRE", tono); } catch (err) {}
     location.href = a.href;
@@ -1566,7 +1551,7 @@ function bindMenu() {
 }
 
 /* Centro de Ayuda: el estilo entra con la barra; el contenido se carga recién cuando se usa. */
-const AYUDA_VER = "6";
+const AYUDA_VER = "7";
 const AYUDA_BASE = (function () {
   const src = document.currentScript && document.currentScript.src;
   return src ? new URL("../", src).href : "../";
@@ -1597,6 +1582,7 @@ function cargarScriptAyuda(nombre) {
   return new Promise((listo, falla) => {
     const script = document.createElement("script");
     script.src = AYUDA_BASE + "js/" + nombre + "?v=" + AYUDA_VER;
+    script.async = false;
     script.onload = listo;
     script.onerror = () => {
       script.remove();
@@ -1608,20 +1594,25 @@ function cargarScriptAyuda(nombre) {
 
 function cargarAyuda() {
   if (!ayudaCarga) {
-    ayudaCarga = cargarEstiloAyuda()
-      .then(() => cargarScriptAyuda("ayuda-datos.js"))
-      .then(() => cargarScriptAyuda("ayuda-guia.js"))
-      .then(() => cargarScriptAyuda("ayuda.js"));
+    /* Los tres archivos se piden a la vez; async=false mantiene el orden al ejecutarlos. */
+    ayudaCarga = Promise.all([
+      cargarEstiloAyuda(),
+      cargarScriptAyuda("ayuda-datos.js"),
+      cargarScriptAyuda("ayuda-guia.js"),
+      cargarScriptAyuda("ayuda.js")
+    ]);
     ayudaCarga.catch(() => { ayudaCarga = null; });
   }
   return ayudaCarga;
 }
 
 function usarAyuda(accion) {
+  const btn = document.querySelector(".btn-ayuda");
+  if (btn && !window.AYUDA) btn.setAttribute("aria-busy", "true");
   return cargarAyuda().then(() => accion(window.AYUDA)).catch((err) => {
     console.error(err);
     cuadro("No se abrió la ayuda", "Revisa la conexión y presiona Ayuda otra vez.");
-  });
+  }).finally(() => { if (btn) btn.removeAttribute("aria-busy"); });
 }
 
 function pideAyuda() {
@@ -1631,7 +1622,10 @@ function pideAyuda() {
 function bindAyuda() {
   const btn = document.querySelector(".btn-ayuda");
   if (!btn) return;
-  cargarEstiloAyuda().catch(() => {});
+  /* Se adelanta la descarga apenas el cursor o el dedo llega al botón. */
+  const adelantar = () => { cargarAyuda().catch(() => {}); };
+  btn.addEventListener("pointerenter", adelantar, { once: true });
+  btn.addEventListener("focus", adelantar, { once: true });
   btn.addEventListener("click", () => usarAyuda((ayuda) => ayuda.abrir()));
   window.addEventListener("hashchange", () => {
     if (!window.AYUDA && pideAyuda()) usarAyuda((ayuda) => ayuda.arrancar());

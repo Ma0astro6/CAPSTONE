@@ -154,7 +154,7 @@
       requisitos: ["Buscarlo primero en la lista: si ya está, no lo agregues otra vez."],
       pasos: [
         c.entrada,
-        "Presiona **+ Nuevo**, arriba a la derecha de la lista.",
+        c.desdeMg ? "Elige qué vas a agregar y presiona **Continuar**. Se abre su lista con la ventana **Agregar** lista para completar." : "Presiona **+ Nuevo**, arriba a la derecha de la lista.",
         "Completa los datos. Es obligatorio **" + c.obligatorio + "**.",
         "Revisa y presiona **Agregar a la lista**."
       ],
@@ -1111,31 +1111,31 @@
       relacionados: ["permisos", "conocer-inicio"]
     },
     alta({
-      id: "alta-equipo", categoria: "equipos", permiso: "equipos", ruta: "maquinas.html", accion: "Abrir las listas de equipos",
+      id: "alta-equipo", categoria: "equipos", permiso: "equipos", ruta: "equipos-buscar.html?nuevo=1", accion: "Agregar un equipo",
       accesos: [["Abrir Máquinas", "maquinas.html"], ["Abrir Radiadores", "radiadores.html"], ["Abrir Refrigeradores", "refrigeradores.html"]],
       titulo: "¿Cómo agrego un equipo nuevo?", descripcion: "Suma una máquina, un radiador o un refrigerador a la lista.",
       palabras: ["equipo", "máquina", "radiador", "refrigerador", "caldera"],
-      entrada: "Abre Máquinas, Radiadores o Refrigeradores con los botones de este tutorial.",
+      desdeMg: true, entrada: "Entra a **Mantención general**. En **Equipos**, presiona **+ Nuevo**. También está en **Buscar**, junto a **Crear mantención**.",
       obligatorio: "Equipo (en Radiadores, Zona)",
       campos: [["Equipo o Zona *", "El nombre del equipo. En Radiadores, la zona."], ["Ubicación", "Dónde está."], ["Proveedor", "La empresa que lo mantiene."]],
       relacionados: ["crear-equipo", "corregir-equipo", "buscar-equipo"]
     }),
     alta({
-      id: "alta-predio", categoria: "predio", permiso: "predio", ruta: "fosas.html", accion: "Abrir las listas del predio",
+      id: "alta-predio", categoria: "predio", permiso: "predio", ruta: "predio-buscar.html?nuevo=1", accion: "Agregar un punto",
       accesos: [["Abrir Fosas y agua", "fosas.html"], ["Abrir Bodegas", "bodegas.html"], ["Abrir Jardinería", "jardin.html"]],
       titulo: "¿Cómo agrego un punto del predio nuevo?", descripcion: "Suma una fosa, una bodega o una faena de jardín.",
       palabras: ["predio", "fosa", "grasera", "bodega", "jardín", "faena"],
-      entrada: "Abre Fosas y agua, Bodegas o Jardinería con los botones de este tutorial.",
+      desdeMg: true, entrada: "Entra a **Mantención general**. En **Predio**, presiona **+ Nuevo**. También está en **Buscar**, junto a **Crear mantención**.",
       obligatorio: "Punto, Bodega o Faena, según la lista",
       campos: [["Fosas y agua", "Punto *, Tipo y Ubicación."], ["Bodegas", "Código, Bodega * y Ubicación."], ["Jardinería", "Sector, Prioridad, Faena * y Temporada."]],
       relacionados: ["crear-predio", "corregir-predio", "buscar-predio"]
     }),
     alta({
-      id: "alta-habitacion", categoria: "habitaciones", permiso: "habitaciones", ruta: "banos.html", accion: "Abrir las listas de habitaciones",
+      id: "alta-habitacion", categoria: "habitaciones", permiso: "habitaciones", ruta: "habitaciones-buscar.html?nuevo=1", accion: "Agregar un recinto",
       accesos: [["Abrir Baños", "banos.html"], ["Abrir Televisores", "tvs.html"], ["Abrir Pilas", "pilas.html"], ["Abrir Puertas", "puertas.html"]],
       titulo: "¿Cómo agrego un baño, televisor, pilas o puerta?", descripcion: "Suma un recinto nuevo a la lista de habitaciones.",
       palabras: ["habitación", "pieza", "baño", "televisor", "pilas", "puerta", "recinto"],
-      entrada: "Abre Baños, Televisores, Pilas o Puertas con los botones de este tutorial.",
+      desdeMg: true, entrada: "Entra a **Mantención general**. En **Habitaciones**, presiona **+ Nuevo**. También está en **Buscar**, junto a **Crear mantención**.",
       obligatorio: "Recinto, Zona o Puerta, según la lista",
       campos: [["Baños", "Recinto *, Lavamanos, Tina / ducha y Porta rollo."], ["Televisores", "Zona *, Marca, Pulgadas y controles."], ["Pilas", "Zona *, Pila TV y Pila deco."], ["Puertas", "Puerta * y Ubicación."]],
       relacionados: ["crear-habitacion", "corregir-habitacion", "buscar-habitacion"]
